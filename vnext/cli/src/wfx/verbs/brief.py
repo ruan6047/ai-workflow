@@ -131,7 +131,8 @@ def rules_source_segment(source, fallbacks):
     return layers.Segment('framework', 'rules/', '按需取讀', layers.one_line(body))
 
 
-def build(context, role, stage, *, user_root, task_source, full=False, omit_user_layer=False) -> str:
+def build(context, role, stage, *, user_root, task_source, project_location=None,
+          full=False, omit_user_layer=False) -> str:
     rules_root = context.rules.root
     values.check(rules_root, '角色', role)
     values.check(rules_root, '階段', stage)
@@ -140,7 +141,7 @@ def build(context, role, stage, *, user_root, task_source, full=False, omit_user
     enabled = context.config.get('modules') or []
     modules = layers.module_docs(rules_root, enabled, values.domain(rules_root, '階段'), stage)
 
-    project_segments = layers.project_layer(context.project_root)
+    project_segments = layers.project_layer(context.project_root, location=project_location)
     # 使用者層與專案層都排在讀卡之前：檔案讀不出（如不是 UTF-8）時不連網就報錯。只改讀取時點，輸出順序不動。
     # `--omit-user-layer`：三個明列檔⛔ 不讀（壞檔也不會讓這次 brief 失敗）
     if omit_user_layer:
@@ -210,6 +211,8 @@ def build(context, role, stage, *, user_root, task_source, full=False, omit_user
 def run(argv, *, project_root, client=None, runner=None, env=None,
         task_source=None, user_root=None, linked_clients=None):
     args = parse_args(argv)
+    # 在讀 .wf/config.json 之前確認政策目錄邊界。
+    project_location = layers.project_directory(project_root)
     context = Context(project_root, args.task, load_config(project_root),
                       RulesSource(args.rules_root or default_rules_root(),
                                   override=args.rules_root is not None))
@@ -217,5 +220,6 @@ def run(argv, *, project_root, client=None, runner=None, env=None,
               if task_source is None else task_source)
     print(build(context, args.role, args.stage,
                 user_root=Path.home() / '.wf' if user_root is None else user_root,
-                task_source=source, full=args.full, omit_user_layer=args.omit_user_layer), end='')
+                task_source=source, project_location=project_location, full=args.full,
+                omit_user_layer=args.omit_user_layer), end='')
     return 0

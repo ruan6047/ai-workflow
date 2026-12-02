@@ -192,3 +192,49 @@ def test_two_items_of_the_same_repository_still_fail_loud(run_write):
                                       snapshots=(snap,))
     assert rc == 1 and writer.calls == []
     assert "對應多個 Project item：['PVTI_1', 'PVTI_2']" in err
+
+
+@pytest.mark.parametrize('dry_run', (False, True))
+@pytest.mark.parametrize(('options', 'value'), (
+    (None, '重要'),  # 不支援的型別
+    (None, ''),      # 清空也要先驗證欄位是否可寫
+    ([], '重要'),
+    ([{'name': '重要', 'id': '1'}, {'name': '重要', 'id': '2'}], '重要'),
+))
+def test_entire_batch_is_checked_before_the_writer_transport(run_write, dry_run, options, value):
+    from wfx.gh.writes import GhWriter
+    from .fakes import RecordedRunner
+
+    snap = snapshot()
+    later = next(field for field in snap['field_names'] if field['name'] == '風險')
+    if options is None:
+        later['dataType'] = 'NUMBER'
+    else:
+        later['options'] = options
+    transport = RecordedRunner([], default=(0, '{"data":{}}', ''))
+    flags = ('--dry-run',) if dry_run else ()
+    rc, out, err, _, _ = run_write('--field', '狀態=進行中', '--field', f'風險={value}',
+                                   '--expect-updated-at', ITEM_TS, *flags,
+                                   snapshots=(snap,), writer=GhWriter(runner=transport))
+    assert rc == 1 and err.startswith('UnwritableField: 風險')
+    assert transport.calls == []
+    assert '已寫入' not in out and '（would-write，' not in out
+
+
+def test_valid_fields_reach_transport_with_translated_values_in_order(run_write):
+    import subprocess
+    from wfx.gh.writes import GhWriter
+
+    requests = []
+
+    def transport(args, **kwargs):
+        requests.append(json.loads(kwargs['input']))
+        return subprocess.CompletedProcess(args, 0, '{"data":{}}', '')
+
+    rc, _, err, _, _ = run_write('--field', '期限=2026-12-02', '--field', 'owner=fixture',
+                                 '--field', '階段=', '--field', '狀態=待辦',
+                                 '--expect-updated-at', ITEM_TS, writer=GhWriter(runner=transport))
+    assert (rc, err) == (0, '')
+    assert [r['variables']['input'].get('value') for r in requests] == [
+        {'singleSelectOptionId': 'O_Status_待辦'}, None, {'text': 'fixture'}, {'date': '2026-12-02'}]
+    assert 'clearProjectV2ItemFieldValue' in requests[1]['query']

@@ -483,3 +483,73 @@ def test_unreadable_tool_document_is_not_silently_missing(run_cli, user_root, mo
     assert rc == 1 and out == ''
     assert '~/.wf/tool-usage.md' in err
     assert 'Traceback' not in err
+
+
+@pytest.mark.parametrize("marker", ("directory", "file", None))
+def test_brief_reads_shared_policy_within_nearest_boundary(run_cli, project_root, marker):
+    if marker:
+        boundary = project_root.parent
+        git_marker = boundary / ".git"
+        if marker == "directory":
+            git_marker.mkdir()
+        else:
+            git_marker.write_text("gitdir: fixture\n", encoding="utf-8")
+    else:
+        boundary = project_root
+    shared = boundary / "shared-policy"
+    shared.write_text("合成共享政策", encoding="utf-8")
+    (project_root / ".wf" / "shared.md").symlink_to(shared)
+    rc, out, err = run_cli("--omit-user-layer", task_source=FixedTaskSource(TASK_ID))
+    assert (rc, err) == (0, "")
+    assert "[來源: project:.wf/shared.md#全文]\n合成共享政策" in out
+
+
+@pytest.mark.parametrize("kind", ("outside", "broken", "cycle", "directory", "fifo", "permission"))
+def test_brief_rejects_unreadable_policy_before_rendering(
+        run_cli, project_root, tmp_path, monkeypatch, kind):
+    import os
+    from pathlib import Path
+
+    (project_root / ".git").mkdir()
+    (tmp_path / ".git").mkdir()  # 巢狀儲存庫取最近的標記
+    candidate = project_root / ".wf" / "驗證\n政策.md"
+    if kind == "outside":
+        outside = tmp_path / "external-policy"
+        outside.write_text("SYNTHETIC_POLICY_MARKER", encoding="utf-8")
+        candidate.symlink_to(outside)
+    elif kind == "broken":
+        candidate.symlink_to(project_root / "missing")
+    elif kind == "cycle":
+        candidate.symlink_to(candidate)
+    elif kind == "directory":
+        candidate.mkdir()
+    elif kind == "fifo":
+        os.mkfifo(candidate)
+    else:
+        candidate.touch()
+        read = Path.read_text
+
+        def read_text(path, *args, **kwargs):
+            if path == candidate:
+                raise PermissionError("SYNTHETIC_POLICY_MARKER")
+            return read(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", read_text)
+    rc, out, err = run_cli("--omit-user-layer")
+    assert (rc, out) == (1, "")
+    assert err.startswith(r"MalformedInput: .wf/驗證\n政策.md ") and len(err.splitlines()) == 1
+    assert all(word not in err for word in ("Traceback", str(tmp_path), "SYNTHETIC_POLICY_MARKER"))
+
+
+def test_brief_rejects_external_policy_directory_before_reading_config(run_cli, tmp_path):
+    project = tmp_path / "isolated"
+    project.mkdir()
+    directory = tmp_path / "elsewhere"
+    directory.mkdir()
+    # 外部設定若被載入，會先得到 ConfigError。
+    (directory / "config.json").write_text("SYNTHETIC_CONFIG_MARKER", encoding="utf-8")
+    (project / ".wf").symlink_to(directory, target_is_directory=True)
+    rc, out, err = run_cli("--omit-user-layer", project=project)
+    assert (rc, out) == (1, "")
+    assert err.startswith("MalformedInput: .wf 越出")
+    assert all(word not in err for word in ("Traceback", str(tmp_path), "SYNTHETIC_CONFIG_MARKER"))

@@ -1,6 +1,6 @@
 name: vNext CI
 
-# vNext 的工程檢查。被測物＝vnext/cli/tests。
+# vNext 的工程檢查。被測物＝vnext/cli/tests 與離線發布測試。
 # 本檔的 vnext-tests 是 main 的 required check 之一（與 ci.yml 的 commit-trailer、secret-scan 並列）。
 # ⛔ 無行數門檻、⛔ 無禁字掃描、⛔ 無散文判讀。
 
@@ -46,3 +46,5 @@ jobs:
           echo "sha=${{ github.sha }}"
       - run: python -m pip install pytest
       - run: python -m pytest vnext/cli/tests -q
+      - name: 執行離線發布契約測試
+        run: python -m unittest discover -s .github/scripts -p 'test_*.py' -q

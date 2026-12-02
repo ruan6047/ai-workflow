@@ -145,6 +145,9 @@ wfx … brief … --full | awk '/^## 完整原文附錄$/{exit} {print}'
 | `project` | `<project-root>/.wf/*.md` | typed 失敗（rc=1） |
 | `task` | Issue body ＋七個核心概念＋**該卡全部留言的索引**，全文只附 Issue body 引用者與最新 15 則（唯讀 GitHub）；規劃者與執行者另含本卡登記之相連卡的指定章節與規劃留言（見下節） | Issue 取不到或 body 為空＝typed 失敗（rc=1）；相連卡讀不到＝首屏照實印、rc=0 |
 
+專案文件可連結到實體專案目錄往上最近一個 `.git` 標記所在目錄內的共享文件。無標記時以實體專案目錄為界。
+`.wf` 與每份政策的實體路徑都須在範圍內。政策必須是可讀的一般文件，路徑不合時 `brief` 回傳 rc=1。
+
 `model-usage.md` 缺檔就印 `使用者層模型資料：unknown`。這是**檔案層**檢查，
 ⛔ 不逐則判欄位缺漏、⛔ 不判時效；模型能否使用由 PM 每次派工前自行確認（`rules/roles/PM.md` §2）。
 舊版的 `~/.wf/model-availability.md` 不再載入：仍留著時與其他未明列檔案一樣⛔ 不讀、⛔ 不附。
