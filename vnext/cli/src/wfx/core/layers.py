@@ -10,9 +10,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import re
+import stat
 import unicodedata
 
 from wfx.core.errors import LayerMissing, MalformedInput
+from wfx.core.paths import nearest_git_root
 from wfx.core import rules
 
 KINDS = ("framework", "user", "project", "task")
@@ -402,18 +404,46 @@ def user_index(user_root: Path) -> Segment:
     return Segment("user", "~/.wf/", "狀態", models.body + f"\n- ~/.wf/{USER_TOOL_FILE}：{status}")
 
 
-def project_layer(project_root: Path) -> list[Segment]:
-    """專案層＝`<project-root>/.wf/` 下的 *.md（含 model-policy.md）。"""
+def project_directory(project_root: Path) -> tuple[Path, Path]:
+    """只讀實體專案所在儲存庫內的政策；無 .git 標記時限於專案本身。"""
     directory = project_root / ".wf"
-    if not directory.is_dir():
-        raise LayerMissing("project", ".wf", f"找不到 {directory}")
-    paths = sorted(directory.glob("*.md"), key=lambda p: p.name)
-    if not paths:
-        raise LayerMissing("project", ".wf", "目錄下沒有專案層資料")
-    return [
-        Segment("project", f".wf/{p.name}", "全文", _read_utf8(p, f".wf/{p.name}").strip("\n"))
-        for p in paths
-    ]
+    try:
+        try:
+            directory.lstat()
+        except FileNotFoundError:
+            raise LayerMissing("project", ".wf", "找不到專案層目錄") from None
+        root = project_root.resolve(strict=True)
+        boundary = nearest_git_root(root) or root
+        directory = directory.resolve(strict=True)
+        if not directory.is_relative_to(boundary):
+            raise MalformedInput(".wf 越出專案文件允許範圍")
+        if not stat.S_ISDIR(directory.stat().st_mode):
+            raise MalformedInput(".wf 不是目錄")
+        return directory, boundary
+    except OSError as exc:
+        raise MalformedInput(f".wf 讀取失敗：{type(exc).__name__}") from exc
+
+
+def project_layer(project_root: Path, *, location=None) -> list[Segment]:
+    directory, boundary = location or project_directory(project_root)
+    display = ".wf"
+    try:
+        paths = sorted((p for p in directory.iterdir() if p.match("*.md")), key=lambda p: p.name)
+        if not paths:
+            raise LayerMissing("project", display, "目錄下沒有專案層資料")
+        segments = []
+        for path in paths:
+            display = f".wf/{path.name}"
+            target = path.resolve(strict=True)
+            if not target.is_relative_to(boundary):
+                raise MalformedInput(f"{one_line(display)} 越出專案文件允許範圍")
+            if not stat.S_ISREG(target.stat().st_mode):
+                raise MalformedInput(f"{one_line(display)} 不是一般文件")
+            text = _read_utf8(target, display)
+            segments.append(Segment("project", display, "全文", text.strip("\n")))
+        return segments
+    except OSError as exc:
+        raise MalformedInput(f"{one_line(display)} 讀取失敗：{type(exc).__name__}") from exc
 
 
 def carried_comments(data, recent: int | None = None) -> list[int]:

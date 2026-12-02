@@ -358,3 +358,69 @@ def test_merge_tree_without_a_scratch_directory_is_unavailable_not_a_crash(repo,
     monkeypatch.setattr(localgit.tempfile, 'TemporaryDirectory', refuse)
     with pytest.raises(LocalGitUnavailable, match='暫存 object 目錄'):
         merge_tree('main', 'work', root=repo)
+
+
+@pytest.mark.parametrize('task', ('370', 'o/expected#370'))
+@pytest.mark.parametrize('subdir', (False, True))
+def test_bad_repository_config_stops_both_task_forms(repo, task, subdir, capsys):
+    git(repo, 'remote', 'add', 'origin', 'https://github.com/o/expected')
+    root = repo
+    if subdir:
+        root = repo / 'sub'
+        root.mkdir()
+    (repo / '.git/config').write_text('[fixture\n', encoding='utf-8')
+    client = FakeClient()
+    rc = main(['--project-root', str(root), 'facts', '--task', task],
+              env={'GH_REPO': 'o/unrelated'}, client=client)
+    err = capsys.readouterr().err
+    assert rc == 1 and client.reads == 0
+    assert 'LocalGitUnavailable: git rev-parse --git-dir rc=128' in err
+    assert 'bad config' in err
+
+
+@pytest.mark.parametrize('failed', ('rev-parse', 'symbolic-ref', 'for-each-ref', 'remote', 'get-url'))
+def test_failed_remote_queries_preserve_diagnostics(repo, failed):
+    git(repo, 'remote', 'add', 'origin', 'https://github.com/o/expected')
+
+    def runner(args, **kwargs):
+        assert kwargs['env']['LC_ALL'] == 'C'
+        if args[3:] == ('remote', 'get-url', 'origin'):
+            name = 'get-url'
+        else:
+            name = args[3]
+        if name == failed:
+            return subprocess.CompletedProcess(args, 1, '', 'fixture unavailable')
+        return subprocess.run(args, **kwargs)
+
+    with pytest.raises(LocalGitUnavailable, match=rf'{failed}.*rc=1.*fixture unavailable'):
+        resolve_repository(repo, runner=runner, env_repo='o/unrelated')
+
+
+@pytest.mark.parametrize('failure', (FileNotFoundError('fixture git'), subprocess.TimeoutExpired('git', 60)))
+def test_git_start_failure_never_changes_repository(tmp_path, failure):
+    def runner(*args, **kwargs):
+        raise failure
+
+    with pytest.raises(LocalGitUnavailable, match='git rev-parse'):
+        resolve_repository(tmp_path, runner=runner, env_repo='o/unrelated')
+
+
+@pytest.mark.parametrize('marker', ('directory', 'worktree-file', 'explicit'))
+def test_known_absence_requires_no_git_markers_or_explicit_directory(tmp_path, monkeypatch, marker):
+    root = tmp_path / 'sub'
+    root.mkdir()
+    if marker == 'directory':
+        (tmp_path / '.git').mkdir()
+    elif marker == 'worktree-file':
+        (tmp_path / '.git').write_text('gitdir: missing-fixture\n', encoding='utf-8')
+    else:
+        monkeypatch.setenv('GIT_DIR', str(tmp_path / 'missing'))
+    with pytest.raises(LocalGitUnavailable, match='git rev-parse --git-dir rc=128'):
+        resolve_repository(root, env_repo='o/unrelated')
+
+
+def test_detached_and_untracked_branch_keep_sole_remote(repo):
+    git(repo, 'remote', 'add', 'origin', 'https://github.com/o/expected')
+    assert resolve_repository(repo).slug == 'o/expected'
+    git(repo, 'checkout', '-q', '--detach')
+    assert resolve_repository(repo).slug == 'o/expected'

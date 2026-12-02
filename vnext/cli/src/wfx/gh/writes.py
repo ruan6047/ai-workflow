@@ -25,15 +25,17 @@ def field_value_input(field, value):
     """把字串值翻成該欄位型別的 GraphQL value input。⛔ 不判內容，只認 dataType。"""
     data_type = field.get('dataType')
     if data_type == 'SINGLE_SELECT':
+        if value is None:
+            return None
         options = [o for o in (field.get('options') or []) if o.get('name') == value]
         if len(options) != 1:
             raise UnwritableField(
                 f'{field["name"]}：選項 {value!r} 在該 Project 欄位上不存在或不唯一')
         return {'singleSelectOptionId': options[0]['id']}
     if data_type == 'DATE':
-        return {'date': value}
+        return None if value is None else {'date': value}
     if data_type == 'TEXT':
-        return {'text': value}
+        return None if value is None else {'text': value}
     raise UnwritableField(f'{field["name"]}：dataType={data_type} 不在寫入能力內')
 
 
@@ -65,12 +67,13 @@ class GhWriter:
     def set_field(self, project_id, item_id, field, value):
         """value＝None ⇒ 清空該欄位（clear），⛔ 不代填預設值、⛔ 不新增值域。"""
         inputs = {'projectId': project_id, 'itemId': item_id, 'fieldId': field['id']}
-        if value is None:
+        translated = field_value_input(field, value)
+        if translated is None:
             return self._graphql(
                 'mutation($input:ClearProjectV2ItemFieldValueInput!){'
                 'clearProjectV2ItemFieldValue(input:$input){projectV2Item{id}}}',
                 {'input': inputs})
-        inputs['value'] = field_value_input(field, value)
+        inputs['value'] = translated
         return self._graphql(
             'mutation($input:UpdateProjectV2ItemFieldValueInput!){'
             'updateProjectV2ItemFieldValue(input:$input){projectV2Item{id}}}',

@@ -21,7 +21,7 @@ from wfx.core.rules import default_rules_root
 from wfx.gh import facts as F
 from wfx.gh.client import GhClient
 from wfx.gh.target import parse_task
-from wfx.gh.writes import GhWriter
+from wfx.gh.writes import GhWriter, field_value_input
 
 USAGE = ('wfx [--project-root <p>] write --task <id> [--field k=v …] [--comment-file <f>] '
          '[--expect-updated-at <ts>] [--dry-run] [--rules-root <p>]')
@@ -151,9 +151,11 @@ def compare(target, expect, *, dry_run, out):
 
 
 def apply_fields(writer, target, fields, *, dry_run, out):
-    for concept in F.CONCEPTS:
-        if concept not in fields:
-            continue
+    concepts = [concept for concept in F.CONCEPTS if concept in fields]
+    # 同一份 metadata 先驗完整批次，後段欄位有誤時也不會寫入前段。
+    for concept in concepts:
+        field_value_input(target.fields[concept], fields[concept] or None)
+    for concept in concepts:
         field = target.fields[concept]
         value = fields[concept] or None
         before, after = target.before[concept], EMPTY if value is None else value

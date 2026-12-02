@@ -9,8 +9,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import os
+from pathlib import Path
+import re
 import subprocess
 import tempfile
+
+from wfx.core.paths import nearest_git_root
 
 
 class LocalGitUnavailable(RuntimeError):
@@ -56,26 +60,48 @@ def merge_tree(base, head, *, root='.', runner=None):
 def _run(runner, args, **kwargs):
     try:
         return runner(args, capture_output=True, text=True, check=False, timeout=60, **kwargs)
-    except (OSError, subprocess.SubprocessError) as exc:
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError) as exc:
         raise LocalGitUnavailable(str(exc)) from exc
 
 
+# 只認 Git 在 C locale 的工作樹探索缺席診斷（走到根目錄或檔案系統邊界）。
+_NO_REPOSITORY = re.compile(
+    r'fatal: not a git repository \(or any of the parent directories\): \.git'
+    r'|fatal: not a git repository \(or any parent up to mount point [^\n]+\)\n'
+    r'Stopping at filesystem boundary \(GIT_DISCOVERY_ACROSS_FILESYSTEM not set\)\.')
+
+
 def remote_facts(root, *, runner=None):
-    """每個 remote 一筆；root 不在 git 工作樹內＝None（事實缺席，⛔ 不是錯誤）；
-    git 不可執行＝LocalGitUnavailable。"""
+    """成功查到的 remote；只有確定在 repository 外才回 None，其他失敗保留診斷。"""
     runner = subprocess.run if runner is None else runner
+    env = {**os.environ, 'LC_ALL': 'C'}
 
     def out(*args):
+        command = 'git ' + ' '.join(args)
         try:
-            result = runner(('git', '-C', str(root), *args), capture_output=True, text=True,
-                            check=False, timeout=60)
-        except (OSError, subprocess.SubprocessError) as exc:
-            raise LocalGitUnavailable(str(exc)) from exc
-        return result.stdout.strip() if result.returncode == 0 else None
+            result = _run(runner, ('git', '-C', str(root), *args), env=env)
+        except LocalGitUnavailable as exc:
+            raise LocalGitUnavailable(f'{command}：{exc}') from exc
+        if result.returncode == 0:
+            return result.stdout.strip()
+        diagnostic = (result.stderr or '').strip()
+        failure = f'{command} rc={result.returncode}：{diagnostic}'
+        if (args == ('rev-parse', '--git-dir') and result.returncode == 128
+                and _NO_REPOSITORY.fullmatch(diagnostic)
+                and not any(key in env for key in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR'))):
+            try:
+                if nearest_git_root(Path(root).resolve(strict=True)) is None:
+                    return None
+            except OSError as exc:
+                raise LocalGitUnavailable(f'{failure}；.git 標記：{type(exc).__name__}') from exc
+        if (args == ('symbolic-ref', '--quiet', 'HEAD') and result.returncode == 1
+                and not diagnostic and not result.stdout.strip()):
+            return None  # detached HEAD
+        raise LocalGitUnavailable(failure)
 
     if out('rev-parse', '--git-dir') is None:
         return None
     ref = out('symbolic-ref', '--quiet', 'HEAD')
     upstream = out('for-each-ref', '--format=%(upstream:remotename)', ref) if ref else None
-    return tuple(RemoteFact(name, out('remote', 'get-url', name) or '', name == upstream)
-                 for name in (out('remote') or '').split())
+    return tuple(RemoteFact(name, out('remote', 'get-url', name), name == upstream)
+                 for name in out('remote').splitlines())
