@@ -121,7 +121,8 @@ def _stage_sections(role, stage):
         return (IMMEDIATE,) if stage == '需求' else ('PM 當值',)
     if role == '需求方' and stage == '需求':
         return (IMMEDIATE,)
-    if (role, stage) in (('規劃者', '規劃'), ('執行者', '執行'), ('審核者', '審核')):
+    if (role, stage) in (('規劃者', '規劃'), ('執行者', '執行'),
+                         ('研究者', '執行'), ('審核者', '審核')):
         return (IMMEDIATE,)
     if (role, stage) == ('執行者', '結案'):
         return ('機械收尾入口',)

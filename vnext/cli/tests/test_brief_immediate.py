@@ -53,7 +53,9 @@ def test_changed_override_keeps_its_own_full_document(run_cli, rules_root):
 
 @pytest.mark.parametrize('role,stage,expected', [
     ('PM', '需求', '立即契約'), ('需求方', '需求', '立即契約'),
-    ('研究者', '規劃', None), ('規劃者', '規劃', '立即契約'),
+    ('研究者', '需求', None), ('研究者', '規劃', None),
+    ('研究者', '執行', '立即契約'), ('研究者', '結案', None),
+    ('規劃者', '規劃', '立即契約'),
     ('審核者', '審核', '立即契約'), ('執行者', '結案', '機械收尾入口'),
     ('執行者', '規劃', None),
 ])
@@ -66,8 +68,29 @@ def test_role_contract_and_actual_stage_responsibility(run_cli, role, stage, exp
         assert f'stages/{stage}.md#{expected}]' in body
     else:
         assert f'framework:stages/{stage}.md#' not in body
-        if role == '執行者':
+        if role == '執行者' or (role, stage) == ('研究者', '結案'):
             assert '此配對不新增其他角色職權' in out
+
+
+def test_research_execution_loads_stage_contract_without_code_modules(run_cli, project_root):
+    config = project_root / '.wf/config.json'
+    data = json.loads(config.read_text())
+    data['modules'] = ['architecture', 'codegraph', 'tdd']
+    config.write_text(json.dumps(data))
+    rc, out, err = run_cli(role='研究者', stage='執行')
+    assert (rc, err) == (0, '')
+    framework = section(out, '適用規則')
+    assert 'roles/研究者.md#立即契約]' in framework
+    assert 'stages/執行.md#立即契約]' in framework
+    assert '此配對不新增其他角色職權' not in out
+    assert '未精簡' not in out
+    assert 'framework:modules/' not in framework
+    rc, bounded, err = run_cli(role='研究者', stage='執行', full=False)
+    assert (rc, err) == (0, '')
+    assert 'stages/執行.md#章節]' in bounded
+    assert '- 立即契約' in bounded
+    assert '此配對不新增其他角色職權' not in bounded
+    assert len([line for line in bounded.splitlines() if line.strip()]) <= 120
 
 
 @pytest.mark.parametrize('change', ['same_heading', 'duplicate_heading', 'missing_entry'])
