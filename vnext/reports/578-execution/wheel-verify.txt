@@ -1,0 +1,7 @@
+wheel SHA256: 25f0ac67b03852922289fc7dcfdf9de459fb2bf5a9a11fdac233a01d5087c0b8
+wheel package bytes: 57 files match source
+installed brief: bounded rc=0
+installed brief: full rc=0
+installed package bytes and fixed headings match; version=0.2.62
+installed source: /private/tmp/wfx-578-clean-venv/lib/python3.14/site-packages/wfx
+console entry wfx brief --help: rc=0; network=none; user layer omitted
