@@ -1,0 +1,12 @@
+{
+  "sha": "0da8944b5e900f34ecec21cbf6ce131485b2e4fc",
+  "base": "e290eae21c46e660fa110b832fe08609d401fa2a",
+  "command": [
+    "/Users/ruanruan/.local/share/mise/installs/python/3.14/bin/python3.14",
+    "-m",
+    "pytest",
+    "vnext/cli/tests",
+    "-q"
+  ],
+  "returncode": 0
+}

@@ -1,0 +1,164 @@
+Building wheel...
+running egg_info
+writing src/ai_workflow_vnext.egg-info/PKG-INFO
+writing dependency_links to src/ai_workflow_vnext.egg-info/dependency_links.txt
+writing entry points to src/ai_workflow_vnext.egg-info/entry_points.txt
+writing requirements to src/ai_workflow_vnext.egg-info/requires.txt
+writing top-level names to src/ai_workflow_vnext.egg-info/top_level.txt
+reading manifest file 'src/ai_workflow_vnext.egg-info/SOURCES.txt'
+writing manifest file 'src/ai_workflow_vnext.egg-info/SOURCES.txt'
+running bdist_wheel
+running build
+running build_py
+running egg_info
+writing src/ai_workflow_vnext.egg-info/PKG-INFO
+writing dependency_links to src/ai_workflow_vnext.egg-info/dependency_links.txt
+writing entry points to src/ai_workflow_vnext.egg-info/entry_points.txt
+writing requirements to src/ai_workflow_vnext.egg-info/requires.txt
+writing top-level names to src/ai_workflow_vnext.egg-info/top_level.txt
+reading manifest file 'src/ai_workflow_vnext.egg-info/SOURCES.txt'
+writing manifest file 'src/ai_workflow_vnext.egg-info/SOURCES.txt'
+copying src/wfx/rules/core/flow.md -> build/lib/wfx/rules/core
+installing to build/bdist.macosx-11.0-arm64/wheel
+running install
+running install_lib
+creating build/bdist.macosx-11.0-arm64/wheel
+creating build/bdist.macosx-11.0-arm64/wheel/wfx
+copying build/lib/wfx/codegraph.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/gh
+copying build/lib/wfx/gh/facts.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/gh
+copying build/lib/wfx/gh/task.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/gh
+copying build/lib/wfx/gh/client.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/gh
+copying build/lib/wfx/gh/adopt.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/gh
+copying build/lib/wfx/gh/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/gh
+copying build/lib/wfx/gh/writes.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/gh
+copying build/lib/wfx/gh/target.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/gh
+copying build/lib/wfx/gh/localrev.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/gh
+copying build/lib/wfx/gh/localgit.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/gh
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/core
+copying build/lib/wfx/core/values.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/core
+copying build/lib/wfx/core/paths.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/core
+copying build/lib/wfx/core/render.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/core
+copying build/lib/wfx/core/adopt.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/core
+copying build/lib/wfx/core/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/core
+copying build/lib/wfx/core/rules.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/core
+copying build/lib/wfx/core/context.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/core
+copying build/lib/wfx/core/errors.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/core
+copying build/lib/wfx/core/layers.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/core
+copying build/lib/wfx/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/docs
+copying build/lib/wfx/docs/ARCHITECTURE.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/docs
+copying build/lib/wfx/docs/ADOPTION.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/docs
+copying build/lib/wfx/docs/CODEGRAPH.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/docs
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/rules
+copying build/lib/wfx/rules/PM-coordination.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/rules/core
+copying build/lib/wfx/rules/core/github.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/core
+copying build/lib/wfx/rules/core/values.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/core
+copying build/lib/wfx/rules/core/boundaries.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/core
+copying build/lib/wfx/rules/core/research.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/core
+copying build/lib/wfx/rules/core/independence.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/core
+copying build/lib/wfx/rules/core/flow.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/core
+copying build/lib/wfx/rules/PM-project.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/rules/stages
+copying build/lib/wfx/rules/stages/結案.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/stages
+copying build/lib/wfx/rules/stages/規劃.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/stages
+copying build/lib/wfx/rules/stages/需求.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/stages
+copying build/lib/wfx/rules/stages/執行.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/stages
+copying build/lib/wfx/rules/stages/審核.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/stages
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/rules/roles
+copying build/lib/wfx/rules/roles/規劃者.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/roles
+copying build/lib/wfx/rules/roles/需求方.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/roles
+copying build/lib/wfx/rules/roles/研究者.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/roles
+copying build/lib/wfx/rules/roles/審核者.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/roles
+copying build/lib/wfx/rules/roles/執行者.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/roles
+copying build/lib/wfx/rules/roles/PM.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/roles
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/rules/modules
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/rules/modules/codegraph
+copying build/lib/wfx/rules/modules/codegraph/規劃.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/modules/codegraph
+copying build/lib/wfx/rules/modules/codegraph/執行.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/modules/codegraph
+copying build/lib/wfx/rules/modules/codegraph/審核.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/modules/codegraph
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/rules/modules/architecture
+copying build/lib/wfx/rules/modules/architecture/規劃.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/modules/architecture
+copying build/lib/wfx/rules/modules/architecture/需求.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/modules/architecture
+copying build/lib/wfx/rules/modules/architecture/執行.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/modules/architecture
+copying build/lib/wfx/rules/modules/architecture/審核.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/modules/architecture
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/rules/modules/tdd
+copying build/lib/wfx/rules/modules/tdd/執行.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/modules/tdd
+copying build/lib/wfx/rules/modules/tdd/審核.md -> build/bdist.macosx-11.0-arm64/wheel/./wfx/rules/modules/tdd
+creating build/bdist.macosx-11.0-arm64/wheel/wfx/verbs
+copying build/lib/wfx/verbs/facts.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/verbs
+copying build/lib/wfx/verbs/write.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/verbs
+copying build/lib/wfx/verbs/brief.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/verbs
+copying build/lib/wfx/verbs/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/verbs
+copying build/lib/wfx/verbs/main.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx/verbs
+copying build/lib/wfx/__main__.py -> build/bdist.macosx-11.0-arm64/wheel/./wfx
+running install_egg_info
+Copying src/ai_workflow_vnext.egg-info to build/bdist.macosx-11.0-arm64/wheel/./ai_workflow_vnext-0.2.62-py3.14.egg-info
+running install_scripts
+creating build/bdist.macosx-11.0-arm64/wheel/ai_workflow_vnext-0.2.62.dist-info/WHEEL
+creating '/private/tmp/wfx-578-wheel-final/.tmp-4zsy3eqr/ai_workflow_vnext-0.2.62-py3-none-any.whl' and adding 'build/bdist.macosx-11.0-arm64/wheel' to it
+adding 'wfx/__init__.py'
+adding 'wfx/__main__.py'
+adding 'wfx/codegraph.py'
+adding 'wfx/core/__init__.py'
+adding 'wfx/core/adopt.py'
+adding 'wfx/core/context.py'
+adding 'wfx/core/errors.py'
+adding 'wfx/core/layers.py'
+adding 'wfx/core/paths.py'
+adding 'wfx/core/render.py'
+adding 'wfx/core/rules.py'
+adding 'wfx/core/values.py'
+adding 'wfx/docs/ADOPTION.md'
+adding 'wfx/docs/ARCHITECTURE.md'
+adding 'wfx/docs/CODEGRAPH.md'
+adding 'wfx/gh/__init__.py'
+adding 'wfx/gh/adopt.py'
+adding 'wfx/gh/client.py'
+adding 'wfx/gh/facts.py'
+adding 'wfx/gh/localgit.py'
+adding 'wfx/gh/localrev.py'
+adding 'wfx/gh/target.py'
+adding 'wfx/gh/task.py'
+adding 'wfx/gh/writes.py'
+adding 'wfx/rules/PM-coordination.md'
+adding 'wfx/rules/PM-project.md'
+adding 'wfx/rules/core/boundaries.md'
+adding 'wfx/rules/core/flow.md'
+adding 'wfx/rules/core/github.md'
+adding 'wfx/rules/core/independence.md'
+adding 'wfx/rules/core/research.md'
+adding 'wfx/rules/core/values.md'
+adding 'wfx/rules/modules/architecture/執行.md'
+adding 'wfx/rules/modules/architecture/審核.md'
+adding 'wfx/rules/modules/architecture/規劃.md'
+adding 'wfx/rules/modules/architecture/需求.md'
+adding 'wfx/rules/modules/codegraph/執行.md'
+adding 'wfx/rules/modules/codegraph/審核.md'
+adding 'wfx/rules/modules/codegraph/規劃.md'
+adding 'wfx/rules/modules/tdd/執行.md'
+adding 'wfx/rules/modules/tdd/審核.md'
+adding 'wfx/rules/roles/PM.md'
+adding 'wfx/rules/roles/執行者.md'
+adding 'wfx/rules/roles/審核者.md'
+adding 'wfx/rules/roles/研究者.md'
+adding 'wfx/rules/roles/規劃者.md'
+adding 'wfx/rules/roles/需求方.md'
+adding 'wfx/rules/stages/執行.md'
+adding 'wfx/rules/stages/審核.md'
+adding 'wfx/rules/stages/結案.md'
+adding 'wfx/rules/stages/規劃.md'
+adding 'wfx/rules/stages/需求.md'
+adding 'wfx/verbs/__init__.py'
+adding 'wfx/verbs/brief.py'
+adding 'wfx/verbs/facts.py'
+adding 'wfx/verbs/main.py'
+adding 'wfx/verbs/write.py'
+adding 'ai_workflow_vnext-0.2.62.dist-info/METADATA'
+adding 'ai_workflow_vnext-0.2.62.dist-info/WHEEL'
+adding 'ai_workflow_vnext-0.2.62.dist-info/entry_points.txt'
+adding 'ai_workflow_vnext-0.2.62.dist-info/top_level.txt'
+adding 'ai_workflow_vnext-0.2.62.dist-info/RECORD'
+removing build/bdist.macosx-11.0-arm64/wheel
+Successfully built /private/tmp/wfx-578-wheel-final/ai_workflow_vnext-0.2.62-py3-none-any.whl
