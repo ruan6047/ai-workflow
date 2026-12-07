@@ -25,7 +25,7 @@
 |---|---|---|---|---|
 | C1 | 外部任務完整走完 | 無 | #384 依 CPBL #177 的完整流程證據作出採用裁定（結案 https://github.com/ruan6047/ai-workflow/issues/384#issuecomment-5776574548 ）；之後依現行規則的外部任務尚無採用裁定 | 實測（舊判準版本）；現行版本未判定 |
 | C2 | 每階段確認保持簡短 | 第 6 行 #386 (b)；第 17 行 (5) 補登記 #390 單一問句；第 20 行 2026-10-21 裁定（一般路徑三次確認）；第 16 行 #434 資料量上限；第 8、18 行兩條例外路徑 | #572 結案：流程是卡上紀錄量與需求方往返的主要來源，日曆耗時來源無法判定 https://github.com/ruan6047/ai-workflow/issues/572#issuecomment-7217841976 | 未驗證 |
-| C3 | 成果獲得獨立跨家族審核 | 第 6 行 #386 (d)；第 7 行 #388；第 19 行 #457；第 20 行 2026-10-21 裁定 | 本期卡都有正式審核紀錄；例：#574 由 Codex 審 Claude 執行 https://github.com/ruan6047/ai-workflow/issues/574#issuecomment-7219844597 | 實測 |
+| C3 | 成果獲得獨立跨家族審核 | 第 6 行 #386 (d)；第 7 行 #388；第 19 行 #457；第 20 行 2026-10-21 裁定 | 單例：#574 由 Codex 審 Claude 執行 https://github.com/ruan6047/ai-workflow/issues/574#issuecomment-7219844597 ；本期其他卡是否都經獨立跨家族審核，未逐張核對 | 實測（單例）；其餘待確認 |
 | C4 | 專案注入正確 | 第 14 行 #425（專案規範由專案宣告） | #425 抽測後批准 https://github.com/ruan6047/ai-workflow/issues/425#issuecomment-6107961807 ；#565 框架改動後採用專案入口過期未被發現 https://github.com/ruan6047/ai-workflow/issues/565#issuecomment-7170485590 | 部分實測，出過事 |
 | C5 | GitHub 畫面可在一個畫面理解 | 無 | 本次盤點沒有以此為主要成果的卡 | 未驗證 |
 | C6 | 非阻擋問題沒有擴張任務 | 第 15 行 #423（偏離主要成果先停下交需求方） | #580：第 2 回合起的再審阻擋項 49% 來自前輪修正衍生或回應審核擴出 https://github.com/ruan6047/ai-workflow/issues/580#issuecomment-7462006127 | 出過事；修正後效果未驗證 |
@@ -258,7 +258,7 @@ gh api repos/ruan6047/ai-workflow/pulls/<N>/files --paginate   # 每個合併 PR
 
 ### brief／CLI（7 張；事後修正 4）
 
-- 用過嗎：實測。#370 起本 repo 每張卡用 `brief`／`facts`／`write` 管理（#370 結案 https://github.com/ruan6047/ai-workflow/issues/370#issuecomment-5771102167 ）；cpbl-analytics「brief --full」命中 20。
+- 用過嗎：實測（樣本）。#370 結案寫明卡 1 自第 3 次確認起用 `brief`／`facts`／`write` 管理自己的階段，完整五階段自管留待卡 2 證明（https://github.com/ruan6047/ai-workflow/issues/370#issuecomment-5771102167 ）；之後各卡是否都用三個動詞管理，未逐張核對，待確認；cpbl-analytics「brief --full」命中 20。
 - 順嗎：4 張事後修正，都是稽核或健檢發現的行為與規則不一致或缺陷（#424、#440、#447、#576）。
 - 出過什麼事：cpbl-analytics #393 的執行者 `brief --full` 1,141,125 bytes、90% 是留言（PR #505 描述）；#554 把執行者框架正文由 30,150 降到 898 字元（https://github.com/ruan6047/ai-workflow/issues/554#issuecomment-7097634145 ）。#566 對照 0.2.55 規則做全面檢查。
 - 影響目標：G2、G4。改動行佔 42.7% 主要是 Python 程式與測試（#370 一張 5,113 行），與規則文字行數不可直接比。
@@ -274,8 +274,8 @@ gh api repos/ruan6047/ai-workflow/pulls/<N>/files --paginate   # 每個合併 PR
 ### 模組（7 張；事後修正 3）
 
 - 用過嗎：契約與啟用（#392、#508、#509）實測，cpbl-analytics `.wf/config.json` 啟用 `tdd`、`codegraph`、`architecture`；ai-workflow 自己的 `vnext/.wf/config.json` 沒有啟用任何模組。
-- codegraph：**未驗證主動使用**。#508 開卡時 cpbl-analytics 35 個工作樹都沒有 `.codegraph/`；#516 結案寫明「主動使用」未驗證（https://github.com/ruan6047/ai-workflow/issues/516#issuecomment-6691749200 ）；之後 cpbl-analytics #459（2026-11-21）回報 CodeGraph 沒用，因 `.codegraph/` 未被忽略（https://github.com/ruan6047/cpbl-analytics/issues/459#issuecomment-7072043754 ），#469 的 CodeGraph 呼叫被權限拒絕、操作細則在改完程式後才讀（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7243975864 ）。
-- tdd：部分實測。cpbl-analytics #469 某輪新入口先實作後測試、沒有 Red，以變異檢驗代替，審核未列退回（同上留言與 https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7244098861 ）；之後幾輪交付列出 Red／Green 證據。
+- codegraph：**未驗證主動使用**。#508 開卡時 cpbl-analytics 35 個工作樹都沒有 `.codegraph/`；#516 結案寫明「主動使用」未驗證（https://github.com/ruan6047/ai-workflow/issues/516#issuecomment-6691749200 ）；之後 cpbl-analytics #459（2026-11-21）回報 CodeGraph 沒用，因 `.codegraph/` 未被忽略（https://github.com/ruan6047/cpbl-analytics/issues/459#issuecomment-7072043754 ）；#469 規劃階段 CodeGraph 呼叫被權限拒絕、改用 rg／Read（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7237145441 ），執行階段操作細則在改完程式後才讀、工具本來不可用（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7243975864 ）。
+- tdd：部分實測。cpbl-analytics #469 某輪新入口先實作後測試、沒有 Red，以變異檢驗代替，審核未列退回（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7243975864 、https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7244098861 ）；下一輪的 PM 收件留言列出交付目錄含 Red、Green 輸出（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7250906474 ），證據內容未讀，是否足夠待確認。
 - architecture：沒有 ai-workflow 卡（只有 PR #477）；cpbl-analytics「architecture」命中 8，未深讀，**待確認**。
 - 影響目標：G1、G2。§15 本身寫明試跑未用到的選用模組標「尚未驗證」，#384 後續裁定也不把選用模組列為採用裁定前置。
 
@@ -327,7 +327,7 @@ gh api repos/ruan6047/ai-workflow/pulls/<N>/files --paginate   # 每個合併 PR
 
 ### 審核（7 張；事後修正 6）
 
-- 用過嗎：實測。本期卡都有正式審核；跨家族配置實際運作（C3）。cpbl-analytics「人工審核」命中 106，但沒有深讀，人工正式審核的實際使用**待確認**。
+- 用過嗎：實測（樣本）。跨家族配置有單例 #574（0.2 節 C3 連結）；本期其他卡是否都經正式審核，未逐張核對，待確認。cpbl-analytics「人工審核」命中 106，但沒有深讀，人工正式審核的實際使用**待確認**。
 - 順嗎：6/7 事後修正。
 - 出過什麼事：#506 研究發現 cpbl-analytics #393 的 75 個回合都是執行中的包級關卡、沒跑過正式審核階段（https://github.com/ruan6047/ai-workflow/issues/506#issuecomment-6684970908 ）；#514 查出 Codex 唯讀沙箱不限制讀取，外傳範圍只是約定（https://github.com/ruan6047/ai-workflow/issues/514#issuecomment-6689091217 ）；#580 量到 11 張卡、40 回合、100 個阻擋項，再審阻擋項 49% 來自前輪修正衍生或擴出（0.2 節 C6 連結）。
 - 影響目標：G2、G3（C3、C6）。
