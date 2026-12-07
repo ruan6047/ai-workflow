@@ -258,7 +258,7 @@ gh api repos/ruan6047/ai-workflow/pulls/<N>/files --paginate   # 每個合併 PR
 
 ### brief／CLI（7 張；事後修正 4）
 
-- 用過嗎：實測（樣本）。#370 結案寫明卡 1 自第 3 次確認起用 `brief`／`facts`／`write` 管理自己的階段，完整五階段自管留待卡 2 證明（https://github.com/ruan6047/ai-workflow/issues/370#issuecomment-5771102167 ）；之後各卡是否都用三個動詞管理，未逐張核對，待確認；cpbl-analytics「brief --full」命中 20。
+- 用過嗎：實測（樣本）。#370 結案寫明「卡 1 已在整合分支交付 vNext 的分層規則、`brief`、`facts`、`write`」「卡 1 只證明第 3–5 階段自管」，審核與結案階段欄位及留言「由 `write` 管理」，卡 2 以「`facts` → `write` 一次初始化七個核心概念」（https://github.com/ruan6047/ai-workflow/issues/370#issuecomment-5771102167 ）；卡 1 各階段是否都用三個動詞管理、之後各卡是否都用，待確認；cpbl-analytics「brief --full」命中 20。
 - 順嗎：4 張事後修正，都是稽核或健檢發現的行為與規則不一致或缺陷（#424、#440、#447、#576）。
 - 出過什麼事：cpbl-analytics #393 的執行者 `brief --full` 1,141,125 bytes、90% 是留言（PR #505 描述）；#554 把執行者框架正文由 30,150 降到 898 字元（https://github.com/ruan6047/ai-workflow/issues/554#issuecomment-7097634145 ）。#566 對照 0.2.55 規則做全面檢查。
 - 影響目標：G2、G4。改動行佔 42.7% 主要是 Python 程式與測試（#370 一張 5,113 行），與規則文字行數不可直接比。
@@ -275,7 +275,7 @@ gh api repos/ruan6047/ai-workflow/pulls/<N>/files --paginate   # 每個合併 PR
 
 - 用過嗎：契約與啟用（#392、#508、#509）實測，cpbl-analytics `.wf/config.json` 啟用 `tdd`、`codegraph`、`architecture`；ai-workflow 自己的 `vnext/.wf/config.json` 沒有啟用任何模組。
 - codegraph：**未驗證主動使用**。#508 開卡時 cpbl-analytics 35 個工作樹都沒有 `.codegraph/`；#516 結案寫明「主動使用」未驗證（https://github.com/ruan6047/ai-workflow/issues/516#issuecomment-6691749200 ）；之後 cpbl-analytics #459（2026-11-21）回報 CodeGraph 沒用，因 `.codegraph/` 未被忽略（https://github.com/ruan6047/cpbl-analytics/issues/459#issuecomment-7072043754 ）；#469 規劃階段 CodeGraph 呼叫被權限拒絕、改用 rg／Read（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7237145441 ），執行階段操作細則在改完程式後才讀、工具本來不可用（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7243975864 ）。
-- tdd：部分實測。cpbl-analytics #469 某輪新入口先實作後測試、沒有 Red，以變異檢驗代替，審核未列退回（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7243975864 、https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7244098861 ）；下一輪的 PM 收件留言列出交付目錄含 Red、Green 輸出（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7250906474 ），證據內容未讀，是否足夠待確認。
+- tdd：部分實測。cpbl-analytics #469 的「WP1＋WP1r 與 V7 交付；送審」執行階段完成卡記載執行者自述「新入口先實作後測試、沒有 Red，以變異檢驗代替」（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7243975864 ）；審核第 1 輪的非阻擋觀察為「TDD 的 Red 證據不足，兩個模組都未把它列為退回理由」（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7244098861 ）；「審核第 2 輪退回後的修正」的 PM 收件留言記載交付目錄含「Red、Green」輸出（https://github.com/ruan6047/cpbl-analytics/issues/469#issuecomment-7250906474 ），證據內容未讀，是否足夠待確認。
 - architecture：沒有 ai-workflow 卡（只有 PR #477）；cpbl-analytics「architecture」命中 8，未深讀，**待確認**。
 - 影響目標：G1、G2。§15 本身寫明試跑未用到的選用模組標「尚未驗證」，#384 後續裁定也不把選用模組列為採用裁定前置。
 
