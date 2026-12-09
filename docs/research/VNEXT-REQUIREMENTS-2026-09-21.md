@@ -27,6 +27,7 @@
 > 自 2026-11-07 起依 #524 增補取代 §10 的使用者層短期模型可用性／額度備註：可用性與額度是即時狀態，使用者層不記錄現況斷言或有日期的測試證據，證據留在產生它的卡上；PM 每次派工前自行確認模型能否使用（例如試呼叫或查模型清單），結果寫在該次派工內容，確認不了即視為未知；不建立額度查詢、自動過期、重置時間計算或模型選擇引擎的限制不變。定義居所＝`vnext/cli/src/wfx/rules/core/boundaries.md` §2、`rules/roles/PM.md` §2；來源＝[#518 需求方裁定](https://github.com/ruan6047/ai-workflow/issues/518#issuecomment-6700561165)、[#524 需求完成卡](https://github.com/ruan6047/ai-workflow/issues/524#issuecomment-6706519758)。未提及的規定維持效力。
 > 自 2026-11-24 起依 #559 增補取代 §5.2 與 #445 增補 (2) 的「專案全貌由共同協調責任負責，在新案去重、衝突、共享操作與接手召集時從正式來源按需取得」：新案查重與指派、新任務拆分與開卡、專案方向提案（含方向改動生效後辨識受影響卡與跨卡取捨的連結）改由不增值域的責任位置「專案 PM」承接，方向／優先／里程碑仍由需求方裁定；共同協調只留共享操作（含依已裁定優先排交集順序）與接手召集；協作異常停止維持 `core/flow.md` §9。定義居所＝`vnext/cli/src/wfx/rules/PM-project.md`、`rules/PM-coordination.md`。需求確認：https://github.com/ruan6047/ai-workflow/issues/559#issuecomment-7130984863 ；規劃確認：https://github.com/ruan6047/ai-workflow/issues/559#issuecomment-7133751346
 > 自 2026-12-07 起依 #582 需求方裁定新增 §17「本期成果里程碑」：各產品大項的本期預期投入佔比（母項先定、子項從母項再分；獨立功能另起 100% 表）、本期必需與順序、可延後內容及成功證據；不用完成百分比，實際投入與完整度不寫入本文件。定義居所＝`vnext/cli/src/wfx/rules/core/boundaries.md` §3「成果里程碑」；查重引用方式見 `vnext/.wf/project-norms.md`。裁定：https://github.com/ruan6047/ai-workflow/issues/582#issuecomment-7470693304 ；受裁定草案：`docs/research/VNEXT-MILESTONE-INVENTORY-2026-12-07.md` 第 5 節（commit `bd98aed`）。未提及的規定維持效力。
+> 自 2026-12-09 起依 #586 增補取代 #388 增補 (1) 與 §5.1 的「也不是 owner」：需求方能否擔任人工正式審核者只看是否參與該成果產出，不以 owner 身分排除；回答需求質詢、階段確認與方向裁定不算參與，直接口述規劃或設計內容（例如指定版面、指定做法；回答需求質詢時給出的也算，以內容為準）算參與。原條件出自 #388 Issue body「限制與非目標」第 3 點及 vNext 重建規劃 v6.3 A0'（`1e202e6`），當時 owner 是決定工作包派工的產出者；現行 owner 只是本卡唯一負責人。不改 owner 欄填法，不新增欄位、值域、狀態或確認點。定義居所＝`vnext/cli/src/wfx/rules/core/independence.md` §1。未提及的規定維持效力。需求確認：https://github.com/ruan6047/ai-workflow/issues/586#issuecomment-7545258126 ；規劃確認：https://github.com/ruan6047/ai-workflow/issues/586#issuecomment-7545456065
 
 ## 1. 產品目標
 
@@ -132,7 +133,7 @@ PM 派研究任務時，必須標明網路使用為必要、允許或禁止，�
 - 定義成果並確認各正式階段。
 - 裁定方向、成本、風險、公開契約及任務是否停止。
 - 核定框架級及使用者級注意事項。
-- 可以兼任執行者，此時依第 6 節不得擔任該成果的正式審核者；未參與該成果研究、規劃或執行、也不是 owner 時，可以擔任人工正式審核者；階段確認不等於正式審核，兩者分開表達。
+- 可以兼任執行者，此時依第 6 節不得擔任該成果的正式審核者；未參與該成果研究、規劃或執行時，可以擔任人工正式審核者；階段確認不等於正式審核，兩者分開表達。
 
 ### 5.2 PM
 
