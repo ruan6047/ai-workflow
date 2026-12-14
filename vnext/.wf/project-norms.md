@@ -6,6 +6,8 @@
 
 專案 PM 依 `PM-project.md` §1 查重時，在新案派工與開卡 body 的「需求」來源處標「大項：<§17 表列母項名>；本期必需：是（第 n 項）／否／未列（由需求方在該卡需求決定）」；這是標註，不新增確認點，要不要先做由需求方在該卡需求決定。
 
+「裁定即 PR」（`vnext/cli/src/wfx/rules/core/boundaries.md` §3）在本 repo 的實際清單：`docs/research/VNEXT-REQUIREMENTS-2026-09-21.md` §1「產品目標」與 §17「本期成果里程碑」、本檔上方的需求方確認來源句、使用者層 `~/.wf/model-usage.md` 與 `~/.wf/tool-usage.md`；經此修改時不另加前言增補，合併紀錄即來源。同檔前言與其他章節隨修改規則的卡更新。本 repo 沒有架構本體；`vnext/cli/src/wfx/docs/ARCHITECTURE.md` 是隨套件出貨的模組指南，屬可安裝內容，不在清單內。本清單的 PR 保持單一 commit，需求方用平台預設 squash 合併時 trailer 才是連續單一區塊（vnext/.wf/repo-guards.md §2）。
+
 ## 專案規範
 
 - vnext/.wf/repo-guards.md：為本 repo 修改提交、持續整合 [Continuous Integration, CI] 或平台守門時對照其保護目的與既有檢查邊界；不新增必填尾註，不把提前預跑當既有 CI。
