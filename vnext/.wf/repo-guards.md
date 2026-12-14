@@ -18,7 +18,7 @@ last_confirmed: 2026-10-08
 - CI 只驗兩件事：鍵在允許集合內；trailer 是訊息末端的連續單一區塊。merge 與 squash commit 一樣受驗。
 - 允許集合（不分大小寫）：`Requested-by`（需求方）、`Planned-by`（規劃者）、`Implemented-by`（執行者）、`Reviewed-by`（審核者）、`Co-Authored-By`（協作署名）。
 - CI ⛔ 不驗哪些鍵必須出現，本檔也⛔ 不設必填義務。
-- 已知漏洞：平台預設組出的 squash 訊息會用空行拆散 trailer，所以合併訊息由 PM 自己組。
+- 已知漏洞：平台預設組出的 squash 訊息會用空行拆散多個 commit 的 trailer，所以多 commit 的 PR 由合併的 PM 自己組訊息；「裁定即 PR」保持單一 commit，需求方用平台預設 squash 合併（`vnext/.wf/project-norms.md`）。
 
 ## 3 · 預設分支的穩定身分
 
