@@ -9,7 +9,8 @@ import subprocess
 
 import pytest
 
-from wfx.gh.client import GhClient, GhError, NotFound
+from wfx.gh.client import (GhClient, GhError, NotFound, NotLoggedIn, PermissionDenied,
+                           TransportError)
 from wfx.gh.facts import locate_item
 from wfx.verbs.main import main
 
@@ -29,11 +30,13 @@ def board_item(item_id, project=BOARD, *, stage='執行', archived=False, number
 class Board:
     """GraphQL／REST 的行為替身；`requests` 記下每次讀取的 (query 或 endpoint, 變數)，`mutations` 記寫入。"""
 
-    def __init__(self, *items, issue=True, repository=True, stuck_cursor='advance'):
+    def __init__(self, *items, issue=True, repository=True, stuck_cursor='advance', failures=None):
         self.items = list(items)
         self.issue = issue
         self.repository = repository
         self.stuck_cursor = stuck_cursor
+        self.failures = failures or {}     # item 查詢第幾頁（從 0 起）→ 加在該頁回應上的失敗
+        self.item_pages = 0
         self.requests = []
         self.mutations = []
 
@@ -49,7 +52,21 @@ class Board:
         query = given.pop('query', None)
         self.requests.append((query or args[2], given))
         payload = self._rest(args[2]) if query is None else {'data': self._graphql(query, given)}
-        return subprocess.CompletedProcess(args, 0, json.dumps(payload), '')
+        rc, stderr = 0, ''
+        if query and 'projectItems(' in query:
+            rc, payload, stderr = self._fail(self.failures.get(self.item_pages), payload)
+            self.item_pages += 1
+        return subprocess.CompletedProcess(args, rc, json.dumps(payload), stderr)
+
+    @staticmethod
+    def _fail(failure, payload):
+        """`gh` 對部分成功的實際形狀：rc 1、stdout 仍有 data 與 errors、stderr 是 `gh: <message>`。"""
+        if failure is None:
+            return 0, payload, ''
+        payload = {**payload, **failure.get('payload', {})}
+        errors = payload.get('errors', [])
+        stderr = failure.get('stderr', 'gh: ' + '; '.join(e['message'] for e in errors))
+        return failure.get('rc', 1), payload, stderr
 
     @staticmethod
     def _rest(endpoint):
@@ -106,6 +123,24 @@ class Board:
 
     def queries(self):
         return [query for query, _ in self.requests]
+
+
+NODES = ['repository', 'issue', 'projectItems', 'nodes']
+SECRET = 'OTHER_BOARD_VALUE'      # 只存在於另一個 Project 的欄位值，任何輸出都不得出現
+
+
+def other_item(item_id='PVTI_other'):
+    item = board_item(item_id, OTHER)
+    item['values']['owner'] = {'text': SECRET}
+    return item
+
+
+def failed(*path, type='FORBIDDEN', message='Resource not accessible', **extra):
+    return {'type': type, 'path': [*path], 'message': message, **extra}
+
+
+def partial(*errors, **extra):
+    return {'payload': {'errors': list(errors)}, **extra}
 
 
 def located(board, *, slug='o/r', page_size=100):
@@ -228,3 +263,104 @@ def test_posting_a_comment_reads_once_and_still_prints_the_count(cli, tmp_path):
     assert rc == 0 and len(board.requests) == 1
     assert '\nstate: OPEN\n留言數: 26\n' in out
     assert board.mutations == [{'subjectId': 'I_1', 'body': '內容'}]
+
+
+# ── 部分成功：同一份回應既有 data 又有 errors（審核第 1 輪發現） ─────────────────
+
+@pytest.mark.parametrize('reverse', (False, True))
+@pytest.mark.parametrize('kind', ('FORBIDDEN', 'NOT_FOUND', 'SOMETHING_ELSE'))
+def test_a_complete_target_survives_errors_on_other_nodes(cli, reverse, kind):
+    items = [None, other_item(), board_item('PVTI_1')]
+    items = items[::-1] if reverse else items
+    errors = partial(failed(*NODES, items.index(None), 'project', type=kind),
+                     failed(*NODES, 1, 'f3', type=kind))
+    board = Board(*items, failures={0: errors, 1: errors, 2: errors})
+    rc, out, err = cli(board, 'facts')
+    assert (rc, err) == (0, '') and f'project_item PVTI_1 updatedAt={ITEM_TS}' in out
+    assert '階段[階段]: 執行' in out and SECRET not in out
+    rc, out, err = cli(board, 'brief', *BRIEF)
+    assert (rc, err) == (0, '') and '\n階段: 執行\n' in out and SECRET not in out
+    rc, out, err = cli(board, 'write', '--field', '階段=審核', '--expect-updated-at', ITEM_TS)
+    assert (rc, err) == (0, '') and SECRET not in out
+    assert [m['itemId'] for m in board.mutations] == ['PVTI_1']
+
+
+@pytest.mark.parametrize('kind, expected', (('FORBIDDEN', 'PermissionDenied'), ('NOT_FOUND', 'GhError'),
+                                            ('SOMETHING_ELSE', 'GhError')))
+def test_an_unconfirmed_target_with_errors_is_never_no_item(cli, kind, expected):
+    """讀不到的節點可能就是目標：不得說成沒有 item；別的節點 NOT_FOUND 也不代表目標不存在。"""
+    errors = partial(failed(*NODES, 0, type=kind))
+    for verb, extra in (('facts', ()), ('brief', BRIEF),
+                        ('write', ('--field', '階段=審核', '--expect-updated-at', ITEM_TS))):
+        board = Board(None, other_item(), failures={0: errors})
+        rc, out, err = cli(board, verb, *extra)
+        assert (rc, out, board.mutations) == (1, '', [])
+        assert err.startswith(f'{expected}: o/r#370 ') and '無法確定沒有 item' in err
+        assert SECRET not in err
+
+
+@pytest.mark.parametrize('kind, expected', (('FORBIDDEN', PermissionDenied), ('NOT_FOUND', NotFound),
+                                            ('SOMETHING_ELSE', GhError)))
+def test_an_error_on_the_target_itself_keeps_its_class(cli, kind, expected):
+    """目標的欄位讀不到時平台回 null 加 error；不得當成「已讀到且未填」。"""
+    errors = partial(failed(*NODES, 1, 'f2', type=kind))
+    with pytest.raises(expected) as caught:
+        located(Board(other_item(), board_item('PVTI_1'), failures={0: errors}))
+    assert type(caught.value) is expected and SECRET not in str(caught.value)
+    board = Board(other_item(), board_item('PVTI_1'), failures={0: errors})
+    rc, _, err = cli(board, 'write', '--field', '階段=審核', '--expect-updated-at', ITEM_TS)
+    assert rc == 1 and board.mutations == [] and SECRET not in err
+
+
+WHOLE = (
+    ('rate-limited', partial(failed(type='RATE_LIMITED', message='x')), TransportError),
+    ('rate-limited-on-a-node', partial(failed(*NODES, 0, type='RATE_LIMITED', message='x')), TransportError),
+    ('secondary-rate', partial(failed(*NODES, 0), stderr='gh: secondary rate limit'), TransportError),
+    ('http-502', partial(failed(*NODES, 0), stderr='gh: HTTP 502'), TransportError),
+    ('http-403', partial(failed(*NODES, 0), stderr='gh: HTTP 403'), PermissionDenied),
+    ('not-logged-in', partial(failed(*NODES, 0), rc=4), NotLoggedIn),
+    ('issue-forbidden', partial(failed('repository', 'issue')), PermissionDenied),
+    ('connection-forbidden', partial(failed('repository', 'issue', 'projectItems')), PermissionDenied),
+    ('nodes-forbidden', partial(failed(*NODES)), PermissionDenied),
+    ('no-path', partial({'type': 'FORBIDDEN', 'message': 'x'}), PermissionDenied),
+    ('mixed', partial(failed(*NODES, 0), failed('repository')), PermissionDenied),
+    ('index-out-of-range', partial(failed(*NODES, 9)), PermissionDenied),
+    ('no-data', {'payload': {'data': None, 'errors': [failed(*NODES, 0)]}}, PermissionDenied),
+    ('rc-without-errors', {'stderr': 'gh: weird'}, GhError),
+)
+
+
+@pytest.mark.parametrize('page', (0, 1))
+@pytest.mark.parametrize('failure, expected', [w[1:] for w in WHOLE], ids=[w[0] for w in WHOLE])
+def test_failures_of_the_whole_request_still_stop_with_their_class(failure, expected, page):
+    """目標已在回應裡也照樣停下；第 2 頁才出錯時，第 1 頁已有目標也一樣（還不能確認只有一筆）。"""
+    board = Board(other_item(), board_item('PVTI_1'), other_item('PVTI_3'), failures={page: failure})
+    with pytest.raises(GhError) as caught:
+        located(board, page_size=2)
+    assert type(caught.value) is expected and SECRET not in str(caught.value)
+
+
+def test_a_node_error_on_one_page_does_not_hide_the_target_on_another():
+    first = partial(failed(*NODES, 0))
+    assert located(Board(None, board_item('PVTI_1'), failures={0: first}), page_size=1)['id'] == 'PVTI_1'
+    assert located(Board(board_item('PVTI_1'), None, failures={1: first}), page_size=1)['id'] == 'PVTI_1'
+
+
+def test_diagnostics_only_carry_type_path_and_message():
+    """錯誤物件的其他鍵與 data 都不進訊息；別的 Project 的文字也不得左右錯誤分類。"""
+    noisy = other_item()
+    noisy['values']['owner'] = {'text': SECRET + ' rate limit gh auth login'}
+    errors = partial(failed(*NODES, 0, extensions={'value': SECRET}))
+    with pytest.raises(PermissionDenied) as caught:
+        located(Board(None, noisy, failures={0: errors}))
+    assert SECRET not in str(caught.value) and 'Resource not accessible' in str(caught.value)
+
+
+def test_other_queries_still_fail_on_any_error():
+    """只有 item 查詢容忍其他節點的錯誤；其他查詢一有 errors 就停，訊息形狀不變。"""
+    def partial_issue(args, **kwargs):
+        payload = {'data': {'repository': {'issue': {'id': 'I_1', 'body': 'BODY_TEXT'}}},
+                   'errors': [failed('repository', 'issue', 'comments')]}
+        return subprocess.CompletedProcess(args, 1, json.dumps(payload), 'gh: x')
+    with pytest.raises(PermissionDenied, match='BODY_TEXT'):
+        GhClient('o/r', runner=partial_issue).issue(370)
