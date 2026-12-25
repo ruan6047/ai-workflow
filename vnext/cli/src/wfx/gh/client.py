@@ -74,7 +74,7 @@ def _item_connection(rc, payload, stderr):
 
     這個查詢會帶回同一張 Issue 在**其他** Project 的節點；那些節點讀不到，不該讓已讀到的目標跟著作廢，
     所以只有 path 指到單一節點的錯誤才記在該節點上，由 `facts.locate_item` 決定要不要停。
-    其餘（限流、未登入、HTTP 錯誤、path 不在節點上、connection 不完整）照原類別直接停。
+    其餘（限流、未登入、HTTP 錯誤、附不到這一頁任何節點、connection 不完整）照原類別直接停。
     訊息只帶頂層的 message／status 與各錯誤的 type／path／message：data 有其他 Project 的欄位值，
     不進訊息也不參與分類。
     """
@@ -87,15 +87,15 @@ def _item_connection(rc, payload, stderr):
     connection = issue.get('projectItems') or {}
     if whole is None:
         return connection, {}
-    failed = {}
+    failed, count = {}, len(connection.get('nodes') or ())
     for error in shown['errors']:
-        path = error['path'] or []
-        if path[:4] != ITEM_NODES or len(path) < 5 or type(path[4]) is not int:
+        path = error['path']
+        if not (isinstance(path, list) and path[:4] == ITEM_NODES and len(path) > 4
+                and type(path[4]) is int and 0 <= path[4] < count):
             raise whole
         failed.setdefault(path[4], []).append(error)
     if (not failed or rc not in (0, 1) or 'status' in shown or re.search(r'HTTP\s+\d{3}', stderr)
-            or isinstance(whole, (TransportError, NotLoggedIn)) or not connection.get('pageInfo')
-            or max(failed) >= len(connection.get('nodes') or ())):
+            or isinstance(whole, (TransportError, NotLoggedIn)) or not connection.get('pageInfo')):
         raise whole
     return connection, {index: _classified(1, {'errors': own}, '') for index, own in failed.items()}
 
