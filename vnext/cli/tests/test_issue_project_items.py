@@ -64,8 +64,9 @@ class Board:
         if failure is None:
             return 0, payload, ''
         payload = {**payload, **failure.get('payload', {})}
-        errors = payload.get('errors', [])
-        stderr = failure.get('stderr', 'gh: ' + '; '.join(e['message'] for e in errors))
+        stderr = failure.get('stderr')
+        if stderr is None:
+            stderr = 'gh: ' + '; '.join(e['message'] for e in payload.get('errors', []))
         return failure.get('rc', 1), payload, stderr
 
     @staticmethod
@@ -342,6 +343,68 @@ def test_failures_of_the_whole_request_still_stop_with_their_class(failure, expe
     with pytest.raises(GhError) as caught:
         located(board, page_size=2)
     assert type(caught.value) is expected and SECRET not in str(caught.value)
+
+
+def raw(path):
+    return {'type': 'FORBIDDEN', 'path': path, 'message': 'x'}
+
+
+# 附不到「這一頁確實存在的節點」的錯誤；一律整頁停下（審核第 2 輪發現）
+UNATTACHABLE = {
+    'negative': raw([*NODES, -1]),
+    'negative-in-field': raw([*NODES, -2, 'f2']),
+    'index-at-length': raw([*NODES, 2]),
+    'true': raw([*NODES, True]),
+    'false': raw([*NODES, False]),
+    'float': raw([*NODES, 0.0]),
+    'digit-string': raw([*NODES, '0']),
+    'null-index': raw([*NODES, None]),
+    'list-index': raw([*NODES, [0]]),
+    'no-index': raw(NODES),
+    'other-field': raw(['repository', 'issue', 'projectItems', 'edges', 0]),
+    'other-root': raw(['viewer', 'issue', 'projectItems', 'nodes', 0]),
+    'shifted': raw(['data', *NODES, 0]),
+    'empty-path': raw([]),
+    'null-path': raw(None),
+    'string-path': raw('repository.issue.projectItems.nodes.0'),
+    'object-path': raw({'0': 'repository'}),
+    'number-path': raw(7),
+    'empty-error': {},
+    'null-error': None,
+    'string-error': 'x',
+}
+
+
+@pytest.mark.parametrize('page', (0, 1))
+@pytest.mark.parametrize('beside', (False, True), ids=('alone', 'beside-a-node-error'))
+@pytest.mark.parametrize('error', UNATTACHABLE.values(), ids=UNATTACHABLE)
+def test_an_error_that_fits_no_node_stops_the_whole_page(error, beside, page):
+    errors = [failed(*NODES, 0), error] if beside else [error]
+    failure = partial(*errors, stderr='gh: x')
+    board = Board(other_item(), board_item('PVTI_1'), other_item('PVTI_3'), failures={page: failure})
+    expected = PermissionDenied if beside or (error and error != 'x') else GhError
+    with pytest.raises(GhError) as caught:
+        located(board, page_size=2)
+    assert type(caught.value) is expected and SECRET not in str(caught.value)
+
+
+def test_write_never_mutates_when_an_error_fits_no_node(cli):
+    board = Board(board_item('PVTI_1'), failures={0: partial(failed(*NODES, -1, 'f2'))})
+    rc, out, err = cli(board, 'write', '--field', '階段=審核', '--expect-updated-at', ITEM_TS)
+    assert (rc, out, board.mutations) == (1, '', []) and err.startswith('PermissionDenied: ')
+
+
+@pytest.mark.parametrize('kinds', (('NOT_FOUND', 'FORBIDDEN'), ('FORBIDDEN', 'NOT_FOUND')))
+def test_every_error_on_one_node_is_kept(kinds):
+    """同一節點多筆錯誤全數保留，不因順序只看其中一筆；落在別的節點時仍不影響目標。"""
+    def errors(index):
+        return partial(*[failed(*NODES, index, f'f{i}', type=kind, message=f'm{i}')
+                         for i, kind in enumerate(kinds)])
+    items = (other_item(), board_item('PVTI_1'))
+    with pytest.raises(PermissionDenied) as caught:
+        located(Board(*items, failures={0: errors(1)}))
+    assert 'm0' in str(caught.value) and 'm1' in str(caught.value)
+    assert located(Board(*items, failures={0: errors(0)}))['id'] == 'PVTI_1'
 
 
 def test_a_node_error_on_one_page_does_not_hide_the_target_on_another():
