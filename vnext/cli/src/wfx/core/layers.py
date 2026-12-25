@@ -311,10 +311,6 @@ _RULE_HEADINGS = {'PM-coordination.md': ('立即契約', '1 · 責任位置', '2
                   '5 · 從後面退回進來時')}
 
 
-def framework_rules(rules_root: Path, role: str, stage: str) -> list[Segment]:
-    return select_framework(rules_root, role, stage).segments
-
-
 def module_docs(rules_root: Path, names, stages, stage: str) -> list[tuple[str, tuple[str, str] | None]]:
     """已啟用模組（依 `.wf/config.json` 的宣告順序）在當前階段的文件；該階段沒有文件＝None。
 
