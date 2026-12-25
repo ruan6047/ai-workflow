@@ -112,7 +112,7 @@ def test_override_never_guesses_a_changed_contract(run_cli, rules_root, change):
 
 def test_selected_contract_links_resolve_to_the_same_tree():
     root = rules.default_rules_root()
-    chosen = layers.framework_rules(root, '執行者', '執行')
+    chosen = layers.select_framework(root, '執行者', '執行').segments
     assert [(s.path, s.section) for s in chosen] == [
         ('core/boundaries.md', '立即契約'), ('core/independence.md', '立即契約'),
         ('roles/執行者.md', '立即契約'), ('stages/執行.md', '立即契約')]
