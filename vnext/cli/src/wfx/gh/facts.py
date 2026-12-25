@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from wfx.core.context import Provenance
 from wfx.core.rules import required_sections
-from wfx.gh.client import GhError
+from wfx.gh.client import GhError, NotFound
 from wfx.gh.localgit import LocalGitUnavailable, merge_tree
 from wfx.gh.localrev import LocalRevUnavailable, diff_stat, log_commits, rev_parse
 from wfx.gh.target import (PermissionFact, TargetError, permission_fact, remote_names_for,
@@ -217,7 +217,8 @@ def locate_item(items, project_id, slug, number):
 
     一張 Issue 可掛多個 Project，兩個 item 的 `updatedAt` 可以完全相同，寫入基準擋不住選錯，
     所以先比 Project id。編號與 repository 是第二層（例如 Issue 轉移後指到別處）。
-    找不到目標而清單裡有空節點＝平台沒給全，GhError，⛔ 不當成沒有 item。
+    其他節點讀不到不影響已讀到的目標；目標本身讀不全＝照它的類別停下。
+    找不到目標而清單裡有空節點或讀不到的節點＝平台沒給全，GhError，⛔ 不當成沒有 item。
     `nameWithOwner` 走 `same_repository` 的 GitHub repository 身分比對，因此 `o/r#370` 與
     `O/R#370` 定位到同一個 item（否則七個概念會整排變空、write 會誤報⛔ 無目標）。
     缺該欄位＝無從否定，仍當相符；撞號多義照樣 fail-loud。
@@ -233,9 +234,17 @@ def locate_item(items, project_id, slug, number):
     matched = [item for item in items if is_this_task(item)]
     if len(matched) > 1:
         raise GhError(f'{slug}#{number} 對應多個 Project item：{[i["id"] for i in matched]}')
-    if not matched and None in items:
+    if matched:
+        if 'error' in matched[0]:
+            raise matched[0]['error']
+        return matched[0]
+    errors = [item['error'] for item in items if item is not None and 'error' in item]
+    if errors:      # 別的節點 NOT_FOUND 不代表目標不存在，⛔ 不沿用那個類別
+        cls = GhError if isinstance(errors[0], NotFound) else type(errors[0])
+        raise cls(f'{slug}#{number} 的 Project item 清單有讀不到的節點；無法確定沒有 item：{errors[0]}')
+    if None in items:
         raise GhError(f'{slug}#{number} 的 Project item 清單含空節點；無法確定沒有 item')
-    return matched[0] if matched else None
+    return None
 
 
 def resolve_slug(context, task, *, env=None, runner=None):

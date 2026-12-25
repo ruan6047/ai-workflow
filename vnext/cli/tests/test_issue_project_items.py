@@ -326,6 +326,10 @@ WHOLE = (
     ('mixed', partial(failed(*NODES, 0), failed('repository')), PermissionDenied),
     ('index-out-of-range', partial(failed(*NODES, 9)), PermissionDenied),
     ('no-data', {'payload': {'data': None, 'errors': [failed(*NODES, 0)]}}, PermissionDenied),
+    ('bad-credentials', {'payload': {'data': None, 'message': 'Bad credentials', 'status': '401'},
+                         'stderr': 'gh: Bad credentials'}, PermissionDenied),
+    ('secondary-rate-body', {'payload': {'data': None, 'status': '403', 'message': 'secondary rate limit'},
+                             'stderr': 'gh: x'}, TransportError),
     ('rc-without-errors', {'stderr': 'gh: weird'}, GhError),
 )
 
