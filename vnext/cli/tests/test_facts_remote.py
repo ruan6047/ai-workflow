@@ -264,3 +264,27 @@ def test_facts_help_describes_task_sha_and_rules_root(capsys, monkeypatch):
     assert '--task TASK 不透明任務識別' in text
     assert '--sha SHA 受查 revision，預設 HEAD' in text
     assert '--rules-root RULES_ROOT 規則來源，指向含 core/ 的 rules/ 目錄本身' in text
+
+
+# #595 B5：缺狀態欄與兩個狀態欄並存是兩回事
+NO_STATUS = ('Title', '階段', 'owner', '風險', '緊急性', '期限', 'Resource')
+
+
+def test_absent_status_field_is_unknown_and_the_other_six_survive(tmp_path):
+    facts, _ = gather(tmp_path, snapshot(field_names=NO_STATUS))
+    assert [(c.field_name, c.value) for c in facts.concepts] == [
+        (None, None), ('階段', '執行'), ('owner', 'ruan6047'), ('風險', '重要'),
+        ('緊急性', '一般'), ('期限', '2026-09-30'), ('Resource', None)]
+    assert facts.baselines[0].object_kind == 'project_item'
+    assert '狀態: unknown（Project ⛔ 無此欄，或該卡⛔ 無 item）' in render(facts)
+
+
+def test_failing_to_read_the_fields_is_not_an_absent_status_field(tmp_path):
+    client = FakeClient()
+
+    def broken(project_id):
+        raise TransportError('HTTP 502')
+
+    client.project_field_names = broken
+    with pytest.raises(TransportError):
+        gather(tmp_path, client=client)

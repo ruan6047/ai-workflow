@@ -553,3 +553,93 @@ def test_brief_rejects_external_policy_directory_before_reading_config(run_cli, 
     assert (rc, out) == (1, "")
     assert err.startswith("MalformedInput: .wf 越出")
     assert all(word not in err for word in ("Traceback", str(tmp_path), "SYNTHETIC_CONFIG_MARKER"))
+
+
+# #595 B1：model-usage.md 與 tool-usage.md 走同一條讀檔規則；data（附錄）與 index（首屏）各自都要擋。
+def _model_readers():
+    from wfx.core import layers
+    return (layers.user_model_data, layers.user_model_index)
+
+
+@pytest.mark.parametrize("reader", (0, 1), ids=("data", "index"))
+@pytest.mark.parametrize("shape", ("outside", "broken", "directory", "permission", "bad-utf8"))
+def test_invalid_model_file_is_typed_and_never_reported_as_unknown(
+        user_root, tmp_path, monkeypatch, reader, shape):
+    from pathlib import Path
+    user_root.mkdir(parents=True)
+    model = user_root / "model-usage.md"
+    if shape == "outside":
+        outside = tmp_path / "outside.md"
+        outside.write_text("SYNTHETIC_MODEL_MARKER", encoding="utf-8")
+        model.symlink_to(outside)
+    elif shape == "broken":
+        model.symlink_to(user_root / "missing.md")
+    elif shape == "directory":
+        model.mkdir()
+    elif shape == "bad-utf8":
+        model.write_bytes(b"\xff")
+    else:
+        model.write_text("有內容", encoding="utf-8")
+        read = Path.read_text
+
+        def denied(path, *args, **kwargs):
+            if path == model:
+                raise PermissionError(13, "SYNTHETIC_MODEL_MARKER", str(path))
+            return read(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", denied)
+    with pytest.raises(MalformedInput) as caught:
+        _model_readers()[reader](user_root)
+    message = str(caught.value)
+    assert message.startswith("~/.wf/model-usage.md ") and len(message.splitlines()) == 1
+    assert str(tmp_path) not in message and "SYNTHETIC_MODEL_MARKER" not in message
+
+
+@pytest.mark.parametrize("full", (True, False))
+def test_invalid_model_file_stops_brief_before_reading_the_card(run_cli, user_root, tmp_path, full):
+    user_root.mkdir(parents=True)
+    (user_root / "model-usage.md").mkdir()
+    client = FakeClient()
+    rc, out, err = run_cli(client=client, full=full)
+    assert (rc, out, client.reads) == (1, "", 0)
+    assert err.startswith("MalformedInput: ~/.wf/model-usage.md ") and str(tmp_path) not in err
+
+
+@pytest.mark.parametrize("shape", ("inner-link", "root-link"))
+def test_links_inside_the_user_layer_are_still_read(run_cli, user_root, tmp_path, shape):
+    """收緊的界線：使用者層內部互連、`~/.wf` 本身是 symlink 都照常可讀。"""
+    if shape == "inner-link":
+        user_root.mkdir(parents=True)
+        (user_root / "real.md").write_text("模型哨兵595", encoding="utf-8")
+        (user_root / "model-usage.md").symlink_to(user_root / "real.md")
+    else:
+        real = tmp_path / "dotfiles"
+        real.mkdir()
+        (real / "model-usage.md").write_text("模型哨兵595", encoding="utf-8")
+        user_root.symlink_to(real, target_is_directory=True)
+    rc, out, err = run_cli()
+    assert (rc, err) == (0, "")
+    assert "[來源: user:~/.wf/model-usage.md#全文]\n模型哨兵595" in out
+    assert "- ~/.wf/model-usage.md：在（1 非空行，全文在 `--full` 附錄）" in out
+
+
+def test_omit_user_layer_never_touches_an_invalid_model_file(run_cli, user_root):
+    user_root.mkdir(parents=True)
+    (user_root / "model-usage.md").mkdir()
+    rc, _, err = run_cli("--omit-user-layer")
+    assert (rc, err) == (0, "")
+
+
+# #595 B5：Project 缺狀態欄只讓該概念變 unknown；兩個狀態欄並存仍整份擋下。
+NO_STATUS = ("Title", "階段", "owner", "風險", "緊急性", "期限", "Resource")
+
+
+def test_absent_status_field_is_unknown_in_brief(run_cli):
+    rc, out, err = run_cli(snapshots=(snapshot(field_names=NO_STATUS),))
+    assert (rc, err) == (0, "")
+    assert "狀態: unknown（Project ⛔ 無此欄，或該卡⛔ 無 item）\n階段: 執行\nowner: ruan6047\n" in out
+
+
+def test_two_status_fields_still_stop_brief(run_cli):
+    rc, out, err = run_cli(snapshots=(snapshot(field_names=NO_STATUS + ("Status", "狀態")),))
+    assert (rc, out) == (1, "") and err.startswith("TargetError: 狀態欄不唯一")

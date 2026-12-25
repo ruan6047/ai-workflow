@@ -799,3 +799,49 @@ def test_summary_scope_note_covers_undeclared_norms_that_count_as_done(tmp_path,
     summary = out.split(f'## 7 · {adopt.SECTION_TITLES[6]}', 1)[1].splitlines()
     assert summary[-1] == adopt.ENTRY_SCOPE_NOTE
     assert '未宣告（選用）' in adopt.ENTRY_SCOPE_NOTE and ': ' not in adopt.ENTRY_SCOPE_NOTE
+
+
+# ── #595 B4：入口的 $WFX_VENV 與 symlink 路徑 ─────────────────────────────────
+
+@pytest.mark.parametrize('command, state', [
+    ('"$WFX_VENV/bin/wfx"', adopt.UNVERIFIED), ('$WFX_VENV/bin/wfx', adopt.UNVERIFIED),
+    ('"$FOO/bin/wfx"', adopt.MALFORMED), ('"$WFX_VENV_OLD/bin/wfx"', adopt.MALFORMED),
+    ('"$WFX_VENV/wfx"', adopt.MALFORMED), ('bin/wfx', adopt.MALFORMED)])
+def test_entry_with_the_venv_variable_is_unverified_not_malformed(tmp_path, command, state):
+    (tmp_path / 'AGENTS.md').write_text(
+        ENTRY.replace('"$HOME/.venvs/wfx/bin/wfx"', command) + ' --full')
+    item = adopt._entry_items(tmp_path, tmp_path)[0]
+    assert item.state == state
+    assert ('變數須由執行環境先設定' in item.detail) is (state == adopt.UNVERIFIED)
+
+
+def test_entry_with_the_venv_variable_is_still_checked_for_shape(tmp_path):
+    (tmp_path / 'AGENTS.md').write_text(ENTRY.replace('$HOME/.venvs/wfx', '$WFX_VENV'))
+    item = adopt._entry_items(tmp_path, tmp_path)[0]
+    assert item.state == adopt.MALFORMED and '--full' in item.detail
+
+
+@pytest.mark.parametrize('linked', ('project', 'repository'))
+def test_adoption_documents_accept_one_side_through_a_symlink(tmp_path, linked):
+    repo = tmp_path / 'repo'
+    (repo / 'vnext/.wf').mkdir(parents=True)
+    (repo / 'vnext/.wf/norm.md').write_text('## 專案規範\n- AGENTS.md：工程\n', encoding='utf-8')
+    (repo / 'AGENTS.md').write_text(ENTRY.replace('--project-root .', '--project-root vnext') + ' --full')
+    (repo / 'CLAUDE.md').write_text('@AGENTS.md\n')
+    link = tmp_path / 'link'
+    link.symlink_to(repo, target_is_directory=True)
+    project = (link if linked == 'project' else repo) / 'vnext'
+    root = link if linked == 'repository' else repo
+    probe = adopt.Probe(True)
+    items = adopt._adoption_documents(project, adopt.Facts(*[probe] * 6, worktree_root=root,
+                                                           worktree_root_probe=probe))
+    assert [(i.name, i.state) for i in items] == [
+        ('專案規範 vnext/.wf/norm.md:L2 → AGENTS.md', adopt.DONE),
+        ('入口 AGENTS.md', adopt.DONE), ('入口 CLAUDE.md', adopt.DONE)]
+
+
+def test_malformed_gh_repo_is_shown_as_the_repository_reason(tmp_path, rules_root, capsys):
+    main(['--project-root', str(tmp_path), 'facts', '--adopt', '--rules-root', str(rules_root)],
+         env={'GH_REPO': 'garbage'}, runner=runner())
+    out = capsys.readouterr().out
+    assert 'GH_REPO 格式無效' in out and 'garbage' not in out
