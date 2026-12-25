@@ -20,7 +20,7 @@ from wfx.core.context import Context, load_config, load_config_result
 from wfx.core.rules import default_rules_root, rules_provenance
 from wfx.gh import adopt as gh_adopt
 from wfx.gh import facts as F
-from wfx.gh.client import GhClient, PermissionDenied
+from wfx.gh.client import GhClient
 from wfx.gh.target import parse_task, permission_fact
 
 USAGE = 'wfx [--project-root <p>] facts (--task <id> [--sha <sha>] | --adopt) [--rules-root <p>]'
@@ -67,11 +67,7 @@ def collect(context, task_id, sha, *, client=None, runner=None, env=None):
         concepts = tuple(F.ConceptFact(name, None, None) for name in F.CONCEPTS)
     else:
         project_ref = f"{location['owner']}/projects/{location['number']}"
-        try:
-            project = client.project(location['owner'], location['number'])
-        except PermissionDenied as exc:
-            permissions.append(permission_fact('project', 'projectV2.viewerCanUpdate', exc))
-            raise
+        project = client.project(location['owner'], location['number'])
         permissions.append(permission_fact('project', 'projectV2.viewerCanUpdate',
                                            project.get('viewerCanUpdate')))
         field_names = [f['name'] for f in client.project_field_names(project['id'])]

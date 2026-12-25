@@ -347,14 +347,6 @@ def module_docs(rules_root: Path, names, stages, stage: str) -> list[tuple[str, 
     return [(name, rules.module_stage_docs(rules_root, name, stages).get(stage)) for name in names]
 
 
-def module_segments(docs) -> list[Segment]:
-    return [segment for _, doc in docs if doc for segment in _doc_segments(*doc)]
-
-
-def required_checklist(rules_root: Path, role: str, stage: str) -> list[Segment]:
-    return selected_checklist(framework_rules(rules_root, role, stage))
-
-
 def user_model_data(user_root: Path) -> list[Segment]:
     """模型使用說明原樣呈現；缺檔是合法的 unknown，⛔ 不是失敗。
 
@@ -534,16 +526,6 @@ def core_concept_values(data, *, single_line: bool = False) -> Segment:
     rows = [f"{name}: {data.fields[name]}" for name in CORE_CONCEPTS]
     return Segment("task", _task_path(data.task, single_line), "核心概念",
                    "\n".join(_bounded(rows, None, single_line=single_line)))
-
-
-def rules_index(rules_root: Path) -> Segment:
-    """core 六份的路徑與節錨。
-
-    ⛔ 不印 rules-root 絕對路徑（那會讓逐字穩定隨機器而破；唯一例外是 `module_doc_index` 那一區塊）；
-    stages／roles 兩份的節錨逐項列在「必要清單」，此處⛔ 不重複。
-    """
-    lines = [_anchor_line(rel, text) for rel, text in rules.core_docs(rules_root)]
-    return Segment("framework", "rules/core/", "節索引", "\n".join(lines))
 
 
 NO_MODULE_DOC = "本角色／階段無預載契約，⛔ 不注入"

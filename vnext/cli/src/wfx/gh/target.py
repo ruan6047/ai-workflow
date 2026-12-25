@@ -16,7 +16,6 @@ from wfx.gh.localgit import remote_facts
 SLUG_URL = re.compile(r'^(?:[a-z+]+://)?(?:[^@/]+@)?github\.com[/:]([^/:]+/[^/:]+?)(?:\.git)?/?$')
 SLUG_PLAIN = re.compile(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+')   # GH_REPO 只收這個形狀，一律 fullmatch
 TASK_ID = re.compile(r'^(?:(?P<slug>[^/\s#]+/[^/\s#]+)?#?)(?P<number>\d+)$')
-PERMISSION_STATES = ('allowed', 'denied', 'unknown')
 WRITE_LEVELS = ('WRITE', 'MAINTAIN', 'ADMIN')  # GitHub viewerPermission 自身定義的可寫層級
 
 
