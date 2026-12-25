@@ -223,3 +223,101 @@ def test_verb_error_paths_return_rc_one_not_a_traceback(tmp_path, capsys):
     (tmp_path / '.wf/config.json').write_text('{ not json')
     assert main(['--project-root', str(tmp_path), 'facts', '--task', '1']) == 1
     assert 'ConfigError' in capsys.readouterr().err
+
+
+# ── #595 B3：GH_REPO 的格式與 repository 身分比對 ─────────────────────────────
+
+INVALID_GH_REPO = ('garbage', ' ', 'o/r\n', ' o/r', 'o/r/x', 'github.com/o/r', 'git@github.com:o/r',
+                   'https://user:SECRET@github.com/o/r', 'user:SECRET@github.com:o/r')
+
+
+def checkout(tmp_path, url='git@github.com:o/r.git'):
+    root = tmp_path / 'checkout-repo'
+    root.mkdir()
+    for args in (('init', '-q'), ('remote', 'add', 'origin', url)):
+        subprocess.run(('git', '-C', str(root), *args), capture_output=True, check=True)
+    return root
+
+
+def test_gh_repo_differing_only_in_letter_case_is_the_same_repository(tmp_path):
+    target = resolve_repository(checkout(tmp_path), env_repo='O/R')
+    assert target.slug == 'o/r' and target.provenance.kind == 'git'   # 仍用 remote 的寫法
+
+
+def test_gh_repo_of_another_repository_still_fails_loud(tmp_path):
+    root = checkout(tmp_path)
+    for other in ('o/other', 'x/r'):
+        with pytest.raises(TargetError, match='≠ resolved o/r'):
+            resolve_repository(root, env_repo=other)
+    assert resolve_repository(root, env_repo='').slug == 'o/r'        # 空字串＝未設
+
+
+@pytest.mark.parametrize('value', INVALID_GH_REPO)
+def test_malformed_gh_repo_stops_before_git_and_is_not_echoed(value):
+    runner = RecordedRunner([])
+    with pytest.raises(TargetError, match='GH_REPO 格式無效') as caught:
+        resolve_repository('.', env_repo=value, runner=runner)
+    assert runner.calls == [] and 'owner/name' in str(caught.value)
+    echoed = value.strip() and value.strip() in str(caught.value).replace('owner/name', '')
+    assert not echoed and 'SECRET' not in str(caught.value)
+
+
+def test_an_explicit_task_slug_never_reads_gh_repo(tmp_path):
+    from wfx.core.context import Context
+    from wfx.gh.facts import resolve_slug
+    context = Context(checkout(tmp_path), 'o/r#1', load_config(tmp_path))
+    assert resolve_slug(context, parse_task('o/r#1'), env={'GH_REPO': 'garbage'})[0] == 'o/r'
+
+
+# ── #595 B6：config.json 的編號與路徑界線 ─────────────────────────────────────
+
+VALID_CONFIG = '{"project": {"owner": "o", "number": 9}}'
+
+
+@pytest.mark.parametrize('number', ('0', '-1', 'true', '1.0', '"9"'))
+def test_project_number_must_be_a_positive_integer(tmp_path, number):
+    (tmp_path / '.wf').mkdir()
+    (tmp_path / '.wf/config.json').write_text('{"project": {"owner": "o", "number": %s}}' % number)
+    with pytest.raises(ConfigError, match='正整數'):
+        load_config(tmp_path)
+
+
+@pytest.mark.parametrize('shape', ('outside-file', 'outside-directory', 'outside-nested-repo',
+                                   'broken', 'cycle'))
+def test_config_outside_the_repository_or_broken_is_malformed(tmp_path, shape):
+    from wfx.core.context import CONFIG_MALFORMED, load_config_result
+    root, outside = tmp_path / 'project', tmp_path / 'outside'
+    root.mkdir()
+    outside.mkdir()
+    (outside / 'config.json').write_text(VALID_CONFIG)
+    config = root / '.wf/config.json'
+    if shape == 'outside-directory':
+        (root / '.wf').symlink_to(outside, target_is_directory=True)
+    else:
+        (root / '.wf').mkdir()
+        if shape == 'outside-nested-repo':      # 巢狀儲存庫取最近的標記
+            (tmp_path / '.git').mkdir()
+            (root / '.git').mkdir()
+        config.symlink_to({'broken': root / 'missing.json',
+                           'cycle': config}.get(shape, outside / 'config.json'))
+    with pytest.raises(ConfigError):
+        load_config(root)
+    result = load_config_result(root)
+    assert result.state == CONFIG_MALFORMED and result.config is None
+    assert result.reason.startswith('.wf/config.json') and str(tmp_path) not in result.reason
+
+
+def test_config_links_inside_the_repository_are_still_read(tmp_path):
+    """收緊的界線：缺檔仍是空設定；repo 內的 symlink、經 symlink 進入的專案目錄仍可讀。"""
+    from wfx.core.context import CONFIG_MISSING, load_config_result
+    repo = tmp_path / 'repo'
+    project = repo / 'nested'
+    (project / '.wf').mkdir(parents=True)
+    (repo / '.git').mkdir()
+    assert load_config(project)['project'] is None
+    assert load_config_result(project).state == CONFIG_MISSING
+    (repo / 'shared.json').write_text(VALID_CONFIG)
+    (project / '.wf/config.json').symlink_to(repo / 'shared.json')
+    (tmp_path / 'link').symlink_to(project, target_is_directory=True)
+    for root in (project, tmp_path / 'link'):
+        assert load_config(root)['project'] == {'owner': 'o', 'number': 9}
