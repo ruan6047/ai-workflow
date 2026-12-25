@@ -116,7 +116,7 @@ def field_target(context, client, task, slug, concepts):
     project = client.project(location['owner'], location['number'])
     nodes = client.project_field_names(project['id'])
     names = [node['name'] for node in nodes]
-    item = F.locate_item(client.project_items(project['id'], names), slug, task.number)
+    item = F.locate_item(client.issue_project_items(task.number, names), project['id'], slug, task.number)
     if item is None:
         raise WriteTargetMissing(f'{slug}#{task.number} 在 {location["owner"]}'
                                  f'/projects/{location["number"]} 內⛔ 無 item')
@@ -137,8 +137,8 @@ def field_target(context, client, task, slug, concepts):
 
 def issue_target(client, task, slug):
     issue = client.issue(task.number)
-    comments = client.issue_comments(issue['id'])
-    current = (('state', issue.get('state') or 'unknown'), ('留言數', str(len(comments))))
+    current = (('state', issue.get('state') or 'unknown'),
+               ('留言數', str(issue['comments']['totalCount'])))
     return Target('issue', f'{slug}#{task.number}', issue['updatedAt'], current, {},
                   issue_id=issue['id'])
 

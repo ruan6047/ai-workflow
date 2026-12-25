@@ -1,0 +1,230 @@
+"""#595 WP3：只查這一張 Issue 的 Project item，不再抓整個看板。
+
+替身在 runner 層模擬伺服器行為（分頁、封存預設值、只回查詢要到的欄位），不是固定回應：
+查詢少寫一個參數，回來的資料就會不同。零網路、零遠端寫入。
+"""
+import json
+import re
+import subprocess
+
+import pytest
+
+from wfx.gh.client import GhClient, GhError, NotFound
+from wfx.gh.facts import locate_item
+from wfx.verbs.main import main
+
+from .conftest import TASK_ID
+from .fakes import BODY, FIELD_NAMES, field_node
+
+ITEM_TS = '2026-09-21T11:05:20Z'
+ISSUE_TS = '2026-09-21T10:49:13Z'
+BOARD, OTHER = 'PVT_1', 'PVT_2'
+
+
+def board_item(item_id, project=BOARD, *, stage='執行', archived=False, number=370, slug='o/r'):
+    return {'id': item_id, 'project': project, 'archived': archived, 'number': number, 'slug': slug,
+            'values': {'Status': {'name': '進行中'}, '階段': {'name': stage}}}
+
+
+class Board:
+    """GraphQL／REST 的行為替身；`requests` 記下每次讀取的 (query 或 endpoint, 變數)，`mutations` 記寫入。"""
+
+    def __init__(self, *items, issue=True, repository=True, stuck_cursor='advance'):
+        self.items = list(items)
+        self.issue = issue
+        self.repository = repository
+        self.stuck_cursor = stuck_cursor
+        self.requests = []
+        self.mutations = []
+
+    def __call__(self, args, **kwargs):
+        args = tuple(args)
+        if args[0] == 'git':
+            return subprocess.run(args, **kwargs)
+        if '--input' in args:
+            self.mutations.append(json.loads(kwargs['input'])['variables']['input'])
+            payload = {'data': {'addComment': {'commentEdge': {'node': {'url': 'u'}}}}}
+            return subprocess.CompletedProcess(args, 0, json.dumps(payload), '')
+        given = dict(args[i + 1].split('=', 1) for i, a in enumerate(args) if a in ('-f', '-F'))
+        query = given.pop('query', None)
+        self.requests.append((query or args[2], given))
+        payload = self._rest(args[2]) if query is None else {'data': self._graphql(query, given)}
+        return subprocess.CompletedProcess(args, 0, json.dumps(payload), '')
+
+    @staticmethod
+    def _rest(endpoint):
+        return {'check_runs': []} if 'check-runs' in endpoint else []
+
+    def _graphql(self, query, given):
+        if 'repositoryOwner' in query:
+            return {'repositoryOwner': {'projectV2': {'id': BOARD, 'title': 'b', 'url': 'u',
+                                                      'viewerCanUpdate': True}}}
+        if 'fields(first' in query:
+            return {'node': {'fields': self._page([field_node(name) for name in FIELD_NAMES], given)}}
+        if 'comments(first' in query:
+            return {'node': {'comments': self._page([{'url': 'c', 'body': 'x'}], given)}}
+        if not self.repository:
+            return {'repository': None}
+        if 'viewerPermission' in query:
+            return {'repository': {'id': 'R_1', 'nameWithOwner': 'o/r', 'defaultBranchRef': None,
+                                   'viewerPermission': 'ADMIN'}}
+        if not self.issue:
+            return {'repository': {'issue': None}}
+        if 'projectItems(' in query:
+            return {'repository': {'issue': {'projectItems': self._page(self._items(query), given)}}}
+        issue = {'id': 'I_1', 'number': 370, 'url': 'u', 'state': 'OPEN', 'body': BODY, 'updatedAt': ISSUE_TS}
+        if 'comments{totalCount}' in query:
+            issue['comments'] = {'totalCount': 26}
+        return {'repository': {'issue': issue}}
+
+    def _items(self, query):
+        """平台預設 includeArchived=true；只回查詢要到的東西。"""
+        setting = re.search(r'includeArchived:(true|false)', query)
+        archived_too = setting is None or setting[1] == 'true'
+        aliases = re.findall(r'(f\d+):fieldValueByName\(name:("[^"]+")\)', query)
+        out = []
+        for item in self.items:
+            if item is None:
+                out.append(None)
+                continue
+            if item['archived'] and not archived_too:
+                continue
+            node = {'id': item['id'], 'updatedAt': ITEM_TS,
+                    'content': {'number': item['number'], 'repository': {'nameWithOwner': item['slug']}}}
+            if 'project{id}' in query:
+                node['project'] = {'id': item['project']}
+            node.update({alias: item['values'].get(json.loads(name)) for alias, name in aliases})
+            out.append(node)
+        return out
+
+    def _page(self, nodes, given):
+        size, start = int(given['size']), int(given.get('cursor', 0))
+        more = start + size < len(nodes)
+        cursor = {'advance': str(start + size), 'null': None, 'repeat': '0'}[self.stuck_cursor]
+        return {'nodes': nodes[start:start + size],
+                'pageInfo': {'hasNextPage': more, 'endCursor': cursor if more else None}}
+
+    def queries(self):
+        return [query for query, _ in self.requests]
+
+
+def located(board, *, slug='o/r', page_size=100):
+    items = GhClient(slug, runner=board, page_size=page_size).issue_project_items(370, FIELD_NAMES)
+    return locate_item(items, BOARD, slug, 370)
+
+
+@pytest.fixture
+def cli(project_root, rules_root, user_root, capsys):
+    def run(board, verb, *extra, task=TASK_ID):
+        rc = main(['--project-root', str(project_root), verb, '--task', task,
+                   '--rules-root', str(rules_root), *extra], runner=board, env={})
+        captured = capsys.readouterr()
+        return rc, captured.out, captured.err
+    return run
+
+
+BRIEF = ('--role', 'PM', '--stage', '執行')
+
+
+# ── 分頁 ────────────────────────────────────────────────────────────
+
+def test_the_target_on_the_second_page_is_found():
+    board = Board(board_item('PVTI_other', OTHER), board_item('PVTI_1'))
+    assert located(board, page_size=1)['id'] == 'PVTI_1'
+    assert [given.get('cursor') for _, given in board.requests] == [None, '1']
+
+
+@pytest.mark.parametrize('stuck', ('null', 'repeat'))
+def test_a_cursor_that_does_not_advance_is_an_error(stuck):
+    board = Board(*(board_item(f'PVTI_{i}', OTHER) for i in range(4)), stuck_cursor=stuck)
+    with pytest.raises(GhError, match='分頁未前進'):
+        located(board, page_size=1)
+
+
+# ── 一張 Issue 掛多個 Project：updatedAt 完全相同，寫入基準擋不住選錯 ─────────────
+
+@pytest.mark.parametrize('reverse', (False, True))
+def test_the_configured_project_is_chosen_whatever_the_order(cli, reverse):
+    items = [board_item('PVTI_other', OTHER, stage='結案'), board_item('PVTI_1')]
+    board = Board(*(reversed(items) if reverse else items))
+    rc, out, err = cli(board, 'facts')
+    assert (rc, err) == (0, '')
+    assert f'project_item PVTI_1 updatedAt={ITEM_TS}' in out and '階段[階段]: 執行' in out
+    rc, out, err = cli(board, 'brief', *BRIEF)
+    assert (rc, err) == (0, '') and '\n階段: 執行\n' in out
+    rc, out, err = cli(board, 'write', '--field', '階段=審核', '--expect-updated-at', ITEM_TS)
+    assert (rc, err) == (0, '') and '階段[階段]: 執行 → 審核（已寫入）' in out
+    assert [m['itemId'] for m in board.mutations] == ['PVTI_1']
+
+
+def test_only_on_another_project_is_no_item_and_never_written(cli):
+    board = Board(board_item('PVTI_other', OTHER))
+    rc, _, err = cli(board, 'write', '--field', '階段=審核', '--expect-updated-at', ITEM_TS)
+    assert rc == 1 and err.startswith('WriteTargetMissing') and board.mutations == []
+
+
+# ── 封存：平台預設會回封存 item，查詢必須明寫不要 ───────────────────────────
+
+def test_an_archived_item_is_no_item(cli):
+    board = Board(board_item('PVTI_1', archived=True))
+    rc, out, _ = cli(board, 'facts')
+    assert rc == 0 and '階段: unknown' in out
+    assert 'unknown: project_item：o/projects/9 內⛔ 無 o/r#370 的 item' in out
+    rc, _, err = cli(board, 'write', '--field', '階段=審核', '--expect-updated-at', ITEM_TS)
+    assert rc == 1 and err.startswith('WriteTargetMissing') and board.mutations == []
+
+
+# ── 目標身分 ─────────────────────────────────────────────────────────
+
+def test_the_request_names_the_repository_of_the_task():
+    board = Board(board_item('PVTI_1', slug='x/y'))
+    assert located(board, slug='x/y')['id'] == 'PVTI_1'
+    [(_, given)] = board.requests
+    assert (given['owner'], given['name'], given['number']) == ('x', 'y', '370')
+
+
+@pytest.mark.parametrize('other', ({'number': 371}, {'slug': 'o/elsewhere'}))
+def test_an_item_of_another_issue_or_repository_is_not_chosen(other):
+    assert located(Board(board_item('PVTI_1', **other))) is None
+
+
+# ── 取不到不等於不存在 ──────────────────────────────────────────────────
+
+def test_null_repository_null_issue_and_null_nodes_have_their_own_class(cli):
+    with pytest.raises(GhError, match='未提供 repository') as caught:
+        located(Board(repository=False))
+    assert not isinstance(caught.value, NotFound)
+    with pytest.raises(NotFound, match='issue #370 不存在'):
+        located(Board(issue=False))
+    with pytest.raises(GhError, match='空節點'):
+        located(Board(None, board_item('PVTI_other', OTHER)))
+    assert located(Board(None, board_item('PVTI_1')))['id'] == 'PVTI_1'
+    assert located(Board()) is None
+    missing = Board(issue=False)
+    rc, _, err = cli(missing, 'write', '--field', '階段=審核', '--expect-updated-at', ITEM_TS)
+    assert rc == 1 and err.startswith('NotFound') and missing.mutations == []
+
+
+# ── 請求 ────────────────────────────────────────────────────────────
+
+def test_no_verb_reads_the_whole_board(cli, tmp_path):
+    comment = tmp_path / 'c.md'
+    comment.write_text('x', encoding='utf-8')
+    for verb, extra in (('brief', BRIEF), ('facts', ()), ('write', ('--dry-run', '--field', '階段=審核')),
+                        ('write', ('--dry-run', '--comment-file', str(comment)))):
+        board = Board(board_item('PVTI_1'))
+        rc, _, err = cli(board, verb, *extra)
+        assert (rc, err) == (0, '')
+        assert not any('items(first' in query for query in board.queries())
+        if '--comment-file' not in extra:
+            assert sum('projectItems(first' in query for query in board.queries()) == 1
+
+
+def test_posting_a_comment_reads_once_and_still_prints_the_count(cli, tmp_path):
+    comment = tmp_path / 'c.md'
+    comment.write_text('內容', encoding='utf-8')
+    board = Board(board_item('PVTI_1'))
+    rc, out, _ = cli(board, 'write', '--comment-file', str(comment), '--expect-updated-at', ISSUE_TS)
+    assert rc == 0 and len(board.requests) == 1
+    assert '\nstate: OPEN\n留言數: 26\n' in out
+    assert board.mutations == [{'subjectId': 'I_1', 'body': '內容'}]

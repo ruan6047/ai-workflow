@@ -125,13 +125,16 @@ class GhClient:
                 'viewer_permission': repository.get('viewerPermission')}
 
     def issue(self, number):
-        """Issue 的 body、state 與 `updatedAt`（＝貼留言的寫入基準；GraphQL 的 ISO-8601 逐字）。"""
+        """Issue 的 body、state、留言則數與 `updatedAt`（＝貼留言的寫入基準；GraphQL 的 ISO-8601 逐字）。"""
         query = ('query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){'
-                 'issue(number:$number){id number url state body updatedAt}}}')
+                 'issue(number:$number){id number url state body updatedAt comments{totalCount}}}}')
         owner, _, name = self.repo.partition('/')
-        repository = self._request('graphql', query=query,
-                                   variables={'owner': owner, 'name': name,
-                                              'number': number})['data']['repository']
+        return self._issue_of(self._request('graphql', query=query,
+                                            variables={'owner': owner, 'name': name,
+                                                       'number': number})['data'], number)
+
+    def _issue_of(self, data, number):
+        repository = data['repository']
         if repository is None:
             raise GhError('GraphQL 未提供 repository；無法確定不存在')
         issue = repository.get('issue')
@@ -194,13 +197,18 @@ class GhClient:
                 'statuses': self._pages(f'commits/{ref}/statuses')}
 
     def _connection(self, query, variables, field):
+        def of_node(data):
+            if data['node'] is None:
+                raise GhError('GraphQL 未提供資源；無法確定不存在')
+            return data['node'][field]
+        return self._paged(query, variables, of_node)
+
+    def _paged(self, query, variables, pick):
+        """`pick(data)`＝從每頁回應取出 connection；cursor 沒前進＝GhError，⛔ 不當成讀完。"""
         nodes, cursor, seen = [], None, set()
         while True:
-            parent = self._request('graphql', query=query,
-                                   variables={**variables, 'cursor': cursor})['data']['node']
-            if parent is None:
-                raise GhError('GraphQL 未提供資源；無法確定不存在')
-            connection = parent[field]
+            connection = pick(self._request('graphql', query=query,
+                                            variables={**variables, 'cursor': cursor})['data'])
             nodes.extend(connection['nodes'])
             info = connection['pageInfo']
             if not info['hasNextPage']:
@@ -240,17 +248,26 @@ class GhClient:
                  'pageInfo{hasNextPage endCursor}}}}}')
         return self._connection(query, {'id': project_id, 'size': self.page_size}, 'fields')
 
-    def project_items(self, project_id, field_names):
-        """每個 item 帶自己的 `updatedAt`（＝寫欄位的寫入基準）與逐名 fieldValue（缺值＝None）。"""
+    def issue_project_items(self, number, field_names):
+        """該 Issue 在各 Project 的 item（選哪一個由 `facts.locate_item` 依 Project id 決定）。
+
+        每個 item 帶自己的 `updatedAt`（＝寫欄位的寫入基準）與逐名 fieldValue（缺值＝None）；
+        平台回的空節點原樣保留成 None，由選取端判斷。只查這一張 Issue，請求數不隨看板大小增加。
+        `includeArchived:false` 必須明寫：平台預設會回封存 item，那會讓封存的卡變成可讀、可寫。
+        """
         selections = '\n'.join(
             f'f{i}:fieldValueByName(name:{json.dumps(name, ensure_ascii=False)})'
             f'{{{FIELD_VALUE_FRAGMENTS}}}' for i, name in enumerate(field_names))
-        query = ('query($id:ID!,$size:Int!,$cursor:String){node(id:$id){... on ProjectV2{'
-                 'items(first:$size,after:$cursor){nodes{id updatedAt isArchived content{__typename'
-                 ' ... on Issue{number url repository{nameWithOwner}}'
-                 ' ... on PullRequest{number url repository{nameWithOwner}}}'
+        query = ('query($owner:String!,$name:String!,$number:Int!,$size:Int!,$cursor:String){'
+                 'repository(owner:$owner,name:$name){issue(number:$number){'
+                 'projectItems(first:$size,after:$cursor,includeArchived:false){nodes{id updatedAt'
+                 ' project{id} content{... on Issue{number repository{nameWithOwner}}}'
                  ' SELECTIONS}pageInfo{hasNextPage endCursor}}}}}').replace('SELECTIONS', selections)
-        items = self._connection(query, {'id': project_id, 'size': self.page_size}, 'items')
+        owner, _, name = self.repo.partition('/')
+        items = self._paged(query, {'owner': owner, 'name': name, 'number': number,
+                                    'size': self.page_size},
+                            lambda data: self._issue_of(data, number)['projectItems'])
         for item in items:
-            item['fieldValues'] = {name: item.pop(f'f{i}') for i, name in enumerate(field_names)}
+            if item is not None:
+                item['fieldValues'] = {name: item.pop(f'f{i}') for i, name in enumerate(field_names)}
         return items

@@ -212,14 +212,19 @@ def git_facts(root, *, base, remote_names, sha, runner=None):
     return GitFacts(base_ref, base_provenance, base_sha, head_ref, head_sha, log, stat, rc, tuple(unknown))
 
 
-def locate_item(items, slug, number):
-    """content 是本 repo 的該 Issue 者恰一個；⛔ 無＝事實缺席（回 None），多個＝fail-loud。
+def locate_item(items, project_id, slug, number):
+    """設定的 Project 裡、content 是本 repo 的該 Issue 者恰一個；⛔ 無＝事實缺席（回 None），多個＝fail-loud。
 
+    一張 Issue 可掛多個 Project，兩個 item 的 `updatedAt` 可以完全相同，寫入基準擋不住選錯，
+    所以先比 Project id。編號與 repository 是第二層（例如 Issue 轉移後指到別處）。
+    找不到目標而清單裡有空節點＝平台沒給全，GhError，⛔ 不當成沒有 item。
     `nameWithOwner` 走 `same_repository` 的 GitHub repository 身分比對，因此 `o/r#370` 與
     `O/R#370` 定位到同一個 item（否則七個概念會整排變空、write 會誤報⛔ 無目標）。
     缺該欄位＝無從否定，仍當相符；撞號多義照樣 fail-loud。
     """
     def is_this_task(item):
+        if item is None or (item.get('project') or {}).get('id') != project_id:
+            return False
         content = item.get('content') or {}
         repository = (content.get('repository') or {}).get('nameWithOwner')
         return content.get('number') == number and (repository is None
@@ -228,6 +233,8 @@ def locate_item(items, slug, number):
     matched = [item for item in items if is_this_task(item)]
     if len(matched) > 1:
         raise GhError(f'{slug}#{number} 對應多個 Project item：{[i["id"] for i in matched]}')
+    if not matched and None in items:
+        raise GhError(f'{slug}#{number} 的 Project item 清單含空節點；無法確定沒有 item')
     return matched[0] if matched else None
 
 
