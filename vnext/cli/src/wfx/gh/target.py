@@ -14,7 +14,7 @@ from wfx.gh.client import PermissionDenied
 from wfx.gh.localgit import remote_facts
 
 SLUG_URL = re.compile(r'^(?:[a-z+]+://)?(?:[^@/]+@)?github\.com[/:]([^/:]+/[^/:]+?)(?:\.git)?/?$')
-SLUG_PLAIN = re.compile(r'^[^/\s]+/[^/\s]+$')
+SLUG_PLAIN = re.compile(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+')   # GH_REPO 只收這個形狀，一律 fullmatch
 TASK_ID = re.compile(r'^(?:(?P<slug>[^/\s#]+/[^/\s#]+)?#?)(?P<number>\d+)$')
 PERMISSION_STATES = ('allowed', 'denied', 'unknown')
 WRITE_LEVELS = ('WRITE', 'MAINTAIN', 'ADMIN')  # GitHub viewerPermission 自身定義的可寫層級
@@ -104,12 +104,16 @@ def _group_by_repository(candidates):
 def resolve_repository(root, *, configured=None, env_repo=None, runner=None) -> RepositoryTarget:
     """候選指向**多個 repository** 時＝fail-loud（列出每個候選與其 remote）；同一個 repository
     的多個 remote（含只差 owner／name 大小寫的寫法）合併成一個身分，⛔ 不誤報多義。
-    `remote_names` 供本機 remote-tracking ref 取源，⛔ 不寫死 `origin`。"""
+    `remote_names` 供本機 remote-tracking ref 取源，⛔ 不寫死 `origin`。
+    `GH_REPO` 格式無效＝在任何 git 呼叫之前停下，且不回印原值（可能是帶憑證的網址）；空字串＝未設。"""
+    if env_repo and not SLUG_PLAIN.fullmatch(env_repo):
+        raise TargetError('GH_REPO 格式無效：只收 owner/name（不含主機、網址或空白）；'
+                          '修正或取消設定後重跑')
     remotes = remote_facts(root, runner=runner)
     candidates, provenance = _candidates(remotes or (), configured)
     found = _group_by_repository(candidates)
     if not found:
-        if env_repo and SLUG_PLAIN.match(env_repo):
+        if env_repo:
             return RepositoryTarget(env_repo, (), Provenance('env', 'GH_REPO'))
         raise TargetError('未能取得 repository：設 GH_REPO，或在有 github.com remote 的 git 工作樹內執行')
     if len(found) > 1:
@@ -117,7 +121,7 @@ def resolve_repository(root, *, configured=None, env_repo=None, runner=None) -> 
             f'{slug}←{"、".join(names)}' for slug, names in sorted(found)))
     (slug, names), = found
     detail = provenance.detail + ('' if len(names) == 1 else '（合併 ' + '、'.join(names) + '）')
-    if env_repo and SLUG_PLAIN.match(env_repo) and env_repo != slug:
+    if env_repo and not same_repository(env_repo, slug):
         raise TargetError(f'GH_REPO {env_repo} ≠ resolved {slug}')
     return RepositoryTarget(slug, tuple(names), Provenance(provenance.kind, detail))
 

@@ -21,7 +21,7 @@ from wfx.gh.target import (PermissionFact, TargetError, permission_fact, remote_
 
 SECTIONS = ('需求', '限制與非目標', '驗收', '風險與假設', '裁定紀錄')
 CONCEPTS = ('狀態', '階段', 'owner', '風險', '緊急性', '期限', 'Resource')
-STATUS_FIELD_ALIASES = ('狀態', 'Status')  # 內建欄位能否改名由平台決定；兩種都認、恰一個才合法
+STATUS_FIELD_ALIASES = ('狀態', 'Status')  # 內建欄位能否改名由平台決定；兩種都認、⛔ 不得並存
 
 
 @dataclass(frozen=True)
@@ -104,9 +104,14 @@ def _field_value(raw):
 
 
 def status_field_name(field_names):
-    """狀態欄的唯一落地欄名；⛔ 不得同時存在兩個（會變成第二個狀態居所）。"""
+    """狀態欄的唯一落地欄名；沒有這欄＝None，與其他概念缺欄同樣處理。
+
+    ⛔ 不得同時存在兩個（會變成第二個狀態居所）：那是 fail-loud，不是缺欄。
+    """
     found = [name for name in STATUS_FIELD_ALIASES if name in field_names]
-    if len(found) != 1:
+    if not found:
+        return None
+    if len(found) > 1:
         raise TargetError(f'狀態欄不唯一：Project 內符合 {list(STATUS_FIELD_ALIASES)} 的欄位＝{found}')
     return found[0]
 

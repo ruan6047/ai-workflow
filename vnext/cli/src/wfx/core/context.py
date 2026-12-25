@@ -7,7 +7,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
+import os
 from pathlib import Path
+
+from wfx.core.paths import nearest_git_root
 
 
 class ConfigError(ValueError):
@@ -70,7 +73,7 @@ class ConfigResult:
 
 def load_config_result(project_root) -> ConfigResult:
     path = Path(project_root) / CONFIG_REL
-    if not path.exists():
+    if not os.path.lexists(path):      # 斷掉的符號連結是壞設定，不是沒有設定
         return ConfigResult(CONFIG_MISSING, None, f'{CONFIG_REL} 不存在')
     try:
         return ConfigResult(CONFIG_OK, load_config(project_root), '')
@@ -78,19 +81,37 @@ def load_config_result(project_root) -> ConfigResult:
         return ConfigResult(CONFIG_MALFORMED, None, str(exc).replace(str(path), CONFIG_REL))
 
 
+def _config_text(project_root) -> str | None:
+    """缺檔＝None。實體路徑須在專案所在儲存庫內（無 `.git` 標記時以專案目錄為界），與專案層文件同一界線。"""
+    path = Path(project_root) / CONFIG_REL
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return None
+    try:
+        root = Path(project_root).resolve(strict=True)
+        inside = path.resolve(strict=True).is_relative_to(nearest_git_root(root) or root)
+    except OSError as exc:
+        raise ConfigError(f'{CONFIG_REL} 的路徑無法解析：{type(exc).__name__}') from exc
+    if not inside:
+        raise ConfigError(f'{CONFIG_REL} 越出專案文件允許範圍')
+    return path.read_text(encoding='utf-8')
+
+
 def load_config(project_root) -> dict:
-    """只驗形狀、⛔ 不判內容、⛔ 不連網。缺檔＝空設定（各鍵為 None）。
+    """只驗形狀、⛔ 不判內容、⛔ 不連網。缺檔＝空設定（各鍵為 None）；越界或斷掉的符號連結＝`ConfigError`。
 
     `rules`＝null（或省略）：該鍵已無作用，只為讓既有的 `"rules": null` 照常通過；非 null＝`ConfigError`，
     規則來源的覆寫只有 `--rules-root` 一個入口。`remote`＝null 或 remote 名稱（⛔ 不是 URL）；
-    `project`＝null 或 {"owner": 字串, "number": 整數}；`modules`＝null 或非空的選用模組名稱清單
+    `project`＝null 或 {"owner": 字串, "number": 正整數}；`modules`＝null 或非空的選用模組名稱清單
     （boundaries.md §5；`[]`＝形狀錯，⛔ 不是停用）。這裡只驗名稱的形狀；名稱在不在框架規則樹，要讀規則樹的 `brief` 才判。
     """
     path = Path(project_root) / CONFIG_REL
     try:
-        raw = json.loads(path.read_text(encoding='utf-8'))
-    except FileNotFoundError:
-        raw = {}
+        text = _config_text(project_root)
+        raw = {} if text is None else json.loads(text)
+    except ConfigError:
+        raise
     except (ValueError, OSError) as exc:
         raise ConfigError(f'{path}：{exc}') from exc
     if not isinstance(raw, dict):
@@ -109,8 +130,8 @@ def load_config(project_root) -> dict:
     project = cfg['project']
     if project is not None and (not isinstance(project, dict) or set(project) != {'owner', 'number'}
                                 or not isinstance(project['owner'], str) or not project['owner']
-                                or type(project['number']) is not int):
-        raise ConfigError('project 須為 null 或 {"owner": 非空字串, "number": 整數}')
+                                or type(project['number']) is not int or project['number'] <= 0):
+        raise ConfigError('project 須為 null 或 {"owner": 非空字串, "number": 正整數}')
     modules = cfg['modules']
     if modules is not None and (not isinstance(modules, list) or not modules
                                 or not all(_module_name_ok(name) for name in modules)

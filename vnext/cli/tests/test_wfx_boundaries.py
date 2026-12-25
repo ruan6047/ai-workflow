@@ -258,7 +258,8 @@ def test_malformed_gh_repo_stops_before_git_and_is_not_echoed(value):
     with pytest.raises(TargetError, match='GH_REPO 格式無效') as caught:
         resolve_repository('.', env_repo=value, runner=runner)
     assert runner.calls == [] and 'owner/name' in str(caught.value)
-    assert value not in str(caught.value).replace('owner/name', '') and 'SECRET' not in str(caught.value)
+    echoed = value.strip() and value.strip() in str(caught.value).replace('owner/name', '')
+    assert not echoed and 'SECRET' not in str(caught.value)
 
 
 def test_an_explicit_task_slug_never_reads_gh_repo(tmp_path):

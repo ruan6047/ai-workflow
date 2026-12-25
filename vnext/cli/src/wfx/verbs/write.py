@@ -16,11 +16,12 @@ from pathlib import Path
 
 from wfx.core import values
 from wfx.core.context import Context, load_config
-from wfx.core.errors import WfxError
+from wfx.core.errors import MalformedInput, WfxError
 from wfx.core.rules import default_rules_root
 from wfx.gh import facts as F
 from wfx.gh.client import GhClient
 from wfx.gh.target import parse_task
+from wfx.gh.task import UNKNOWN_CONCEPT
 from wfx.gh.writes import GhWriter, field_value_input
 
 USAGE = ('wfx [--project-root <p>] write --task <id> [--field k=v …] [--comment-file <f>] '
@@ -91,6 +92,23 @@ def check_domain(rules_root, fields):
             values.check(rules_root, values.DOMAINS[concept], value)
 
 
+def _current(fact):
+    if fact.field_name is None:      # 該欄不存在：不得印成「(空)」，那是說「已讀到且未填」
+        return UNKNOWN_CONCEPT
+    return EMPTY if fact.value is None else fact.value
+
+
+def comment_body(path):
+    """在任何遠端或本機 git 呼叫之前讀；讀不出＝typed 失敗，訊息只帶例外類別、不帶路徑。
+
+    不要求一般檔案（行程替換與 `/dev/stdin` 要能用），也不擋空檔。
+    """
+    try:
+        return path.read_text(encoding='utf-8')
+    except (OSError, UnicodeDecodeError) as exc:
+        raise MalformedInput(f'--comment-file 讀不出 UTF-8 文字：{type(exc).__name__}') from exc
+
+
 def field_target(context, client, task, slug, concepts):
     location = context.config.get('project')
     if location is None:
@@ -107,10 +125,10 @@ def field_target(context, client, task, slug, concepts):
     for concept in concepts:
         name = F.status_field_name(names) if concept == '狀態' else concept
         if name not in by_name:
-            raise WriteTargetMissing(f'Project ⛔ 無「{name}」欄位：⛔ 不代建欄位')
+            raise WriteTargetMissing(f'Project ⛔ 無「{concept}」欄位：⛔ 不代建欄位')
         fields[concept] = by_name[name]
     facts = F.concept_facts(names, item['fieldValues'])
-    before = {fact.concept: EMPTY if fact.value is None else fact.value for fact in facts}
+    before = {fact.concept: _current(fact) for fact in facts}
     current = tuple((f'{fact.concept}[{fact.field_name}]' if fact.field_name else fact.concept,
                      before[fact.concept]) for fact in facts)
     return Target('project_item', item['id'], item['updatedAt'], current, before,
@@ -171,9 +189,9 @@ def run(argv, *, project_root, client=None, runner=None, env=None, writer=None):
     context = Context(project_root, args.task, load_config(project_root))
     check_domain(args.rules_root or default_rules_root(), fields)
     task = parse_task(args.task)
+    body = comment_body(args.comment_file) if args.comment_file else None
     slug, _, _ = F.resolve_slug(context, task, env=env, runner=runner)
     client = GhClient(slug, runner=runner) if client is None else client
-    body = args.comment_file.read_text(encoding='utf-8') if args.comment_file else None
     target = (field_target(context, client, task, slug, fields) if fields
               else issue_target(client, task, slug))
 
