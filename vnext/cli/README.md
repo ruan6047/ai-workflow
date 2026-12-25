@@ -142,14 +142,15 @@ wfx … brief … --full | awk '/^## 完整原文附錄$/{exit} {print}'
 | kind | 來源 | 缺了會怎樣 |
 |---|---|---|
 | `framework` | 規則樹（預設＝套件內 `wfx/rules`，`--rules-root` 可覆寫）中的公共立即契約、所選角色／階段契約與已啟用且適用本角色的模組入口；條件詳則留同源原檔按需讀（見下節） | typed 失敗（rc=1） |
-| `user` | `~/.wf/model-usage.md` 與選用的 `~/.wf/tool-usage.md`（缺席合法），原樣呈現；帶 `--omit-user-layer` 時⛔ 不讀、⛔ 不附 | **合法 unknown，rc=0** |
+| `user` | `~/.wf/model-usage.md` 與選用的 `~/.wf/tool-usage.md`（缺席合法），原樣呈現；帶 `--omit-user-layer` 時⛔ 不讀、⛔ 不附 | **缺檔是合法 unknown，rc=0**；檔案在但讀不出＝typed 失敗（rc=1） |
 | `project` | `<project-root>/.wf/*.md` | typed 失敗（rc=1） |
 | `task` | Issue body ＋七個核心概念＋**該卡全部留言的索引**，全文只附 Issue body 引用者與最新 15 則（唯讀 GitHub）；規劃者與執行者另含本卡登記之相連卡的指定章節與規劃留言（見下節） | Issue 取不到或 body 為空＝typed 失敗（rc=1）；相連卡讀不到＝首屏照實印、rc=0 |
 
 專案文件可連結到實體專案目錄往上最近一個 `.git` 標記所在目錄內的共享文件。無標記時以實體專案目錄為界。
 `.wf` 與每份政策的實體路徑都須在範圍內。政策必須是可讀的一般文件，路徑不合時 `brief` 回傳 rc=1。
 
-`model-usage.md` 缺檔就印 `使用者層模型資料：unknown`。這是**檔案層**檢查，
+`model-usage.md` 缺檔就印 `使用者層模型資料：unknown`。兩份使用者層檔案走同一條讀檔規則：符號連結越出 `~/.wf/`、
+斷掉的連結、目錄或讀取權限不足都是 `MalformedInput`，訊息只帶 `~/.wf/<檔名>`，不冒充缺檔。這是**檔案層**檢查，
 ⛔ 不逐則判欄位缺漏、⛔ 不判時效；模型能否使用由 PM 每次派工前自行確認（`rules/roles/PM.md` §2）。
 舊版的 `~/.wf/model-availability.md` 不再載入：仍留著時與其他未明列檔案一樣⛔ 不讀、⛔ 不附。
 
@@ -218,7 +219,7 @@ write --task <id> [--field k=v …] [--comment-file <f>] [--expect-updated-at <t
 | 旗標 | 說明 |
 |---|---|
 | `--field k=v` | 可重複；`k` 只收七個核心概念之一，`k=`（空值）＝**清空**該欄位 |
-| `--comment-file` | 檔案內容逐字貼成一則留言 |
+| `--comment-file` | 檔案內容逐字貼成一則留言；讀不出（缺檔、目錄、非 UTF-8）＝`MalformedInput`（rc=1），在任何 gh／git 呼叫之前停下 |
 | `--expect-updated-at` | 寫入基準，逐字取自 `facts` §3 **同一個物件**那一行 |
 | `--dry-run` | 遠端零 mutation；⛔ 不要求基準 |
 
@@ -297,7 +298,9 @@ schema 判準的唯一來源是規則樹：欄位型別讀 `rules/core/github.md
 它**⛔ 不是規則**，`brief` ⛔ 不載入它。
 
 `.wf/config.json` 的載入住在**各動詞的 `run()`**、⛔ 不在分派前——壞掉的設定必須能被
-`facts --adopt` 分類成一項「格式錯誤」。三個動詞的 fail-loud（`ConfigError` rc=1）逐字不變。
+`facts --adopt` 分類成一項「格式錯誤」。三個動詞的 fail-loud 都是 `ConfigError`（rc=1）。
+`config.json` 可以是儲存庫內的符號連結；實體路徑越出儲存庫（無 `.git` 標記時越出專案目錄）或連結斷掉＝設定錯誤，
+只有真的缺檔才是空設定。`project.number` 須為正整數。
 
 ## `facts` 的 base 解析
 
