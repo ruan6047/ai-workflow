@@ -47,14 +47,14 @@ def snapshot(*, item_updated='2026-09-21T11:05:20Z', issue_updated='2026-09-21T1
         'repository': {'node_id': 'R_1', 'full_name': 'o/r', 'default_branch': 'main',
                        'viewer_permission': viewer_permission},
         'issue': {'id': 'I_1', 'number': 370, 'url': 'https://example.invalid/370',
-                  'state': 'OPEN', 'body': body, 'updatedAt': issue_updated},
+                  'state': 'OPEN', 'body': body, 'updatedAt': issue_updated,
+                  'comments': {'totalCount': len(comments)}},
         'comments': list(comments),
         'pull_requests': list(pull_requests),
         'project': {'id': 'PVT_1', 'title': 'board', 'url': 'u', 'viewerCanUpdate': viewer_can_update},
         'field_names': [field_node(name) for name in field_names],
-        'items': ([{'id': 'PVTI_1', 'updatedAt': item_updated, 'isArchived': False,
-                    'content': {'__typename': 'Issue', 'number': 370, 'url': 'u',
-                                'repository': {'nameWithOwner': 'o/r'}},
+        'items': ([{'id': 'PVTI_1', 'updatedAt': item_updated, 'project': {'id': 'PVT_1'},
+                    'content': {'number': 370, 'repository': {'nameWithOwner': 'o/r'}},
                     'fieldValues': {name: values.get(name) for name in field_names}}] if item else []),
         'ci': {'check_runs': [{'name': 'vnext-tests', 'status': 'completed',
                                'conclusion': check_conclusion}], 'statuses': []},
@@ -104,7 +104,7 @@ class FakeClient:
     def project_field_names(self, project_id):
         return self._current['field_names']
 
-    def project_items(self, project_id, field_names):
+    def issue_project_items(self, number, field_names):
         return self._current['items']
 
     def ci_checks(self, sha):

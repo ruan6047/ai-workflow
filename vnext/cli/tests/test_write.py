@@ -238,3 +238,77 @@ def test_valid_fields_reach_transport_with_translated_values_in_order(run_write)
     assert [r['variables']['input'].get('value') for r in requests] == [
         {'singleSelectOptionId': 'O_Status_待辦'}, None, {'text': 'fixture'}, {'date': '2026-12-02'}]
     assert 'clearProjectV2ItemFieldValue' in requests[1]['query']
+
+
+# ── #595 B2：--comment-file 讀不出＝typed 失敗，且在任何 gh／git 呼叫之前 ──────────────
+
+@pytest.mark.parametrize('shape, reason', (('missing', 'FileNotFoundError'),
+                                           ('directory', 'IsADirectoryError'),
+                                           ('bad-utf8', 'UnicodeDecodeError')))
+def test_unreadable_comment_file_is_typed_and_makes_no_external_call(
+        rules_root, project_root, tmp_path, capsys, shape, reason):
+    from .fakes import RecordedRunner
+    path = tmp_path / 'comment.md'
+    if shape == 'directory':
+        path.mkdir()
+    elif shape == 'bad-utf8':
+        path.write_bytes(b'\xff\xfe')
+    runner, writer = RecordedRunner([], default=(0, '{}', '')), FakeWriter()
+    rc = main(['--project-root', str(project_root), 'write', '--task', '370',
+               '--rules-root', str(rules_root), '--comment-file', str(path),
+               '--expect-updated-at', ISSUE_TS], runner=runner, writer=writer, env={})
+    out, err = capsys.readouterr()
+    assert (rc, out, runner.calls, writer.calls) == (1, '', [], [])
+    assert err.startswith('MalformedInput: --comment-file ') and reason in err
+    assert str(tmp_path) not in err and len(err.splitlines()) == 1
+
+
+def test_comment_file_may_be_a_pipe_or_empty(run_write, tmp_path):
+    """收緊的界線：不要求一般檔案（行程替換與 /dev/stdin 要能用），也不擋空檔。"""
+    import os
+    import threading
+    pipe = tmp_path / 'pipe'
+    os.mkfifo(pipe)
+    feeder = threading.Thread(target=lambda: pipe.write_text('來自管道\n', encoding='utf-8'))
+    feeder.start()
+    rc, _, _, writer, _ = run_write('--comment-file', str(pipe), '--expect-updated-at', ISSUE_TS)
+    feeder.join()
+    assert rc == 0 and writer.calls == [('post_comment', 'I_1', '來自管道\n')]
+    empty = tmp_path / 'empty.md'
+    empty.touch()
+    rc, _, _, writer, _ = run_write('--comment-file', str(empty), '--expect-updated-at', ISSUE_TS)
+    assert rc == 0 and writer.calls == [('post_comment', 'I_1', '')]
+
+
+# ── #595 B5：缺狀態欄時其他欄照寫；兩個狀態欄並存仍擋下 ──────────────────────────
+
+NO_STATUS = ('Title', '階段', 'owner', '風險', '緊急性', '期限', 'Resource')
+
+
+def test_absent_status_field_does_not_block_the_other_fields(run_write):
+    rc, out, _, writer, _ = run_write('--field', '風險=一般', '--expect-updated-at', ITEM_TS,
+                                      snapshots=(snapshot(field_names=NO_STATUS),))
+    assert rc == 0 and writer.calls == [('set_field', 'PVTI_1', '風險', '一般')]
+    assert '\n狀態: unknown（Project ⛔ 無此欄，或該卡⛔ 無 item）\n階段[階段]: 執行\n' in out
+
+
+def test_any_absent_field_is_unknown_not_empty_in_the_current_values(run_write):
+    """取不到不得印成「(空)」：那是說「已讀到且未填」。欄位存在而未填仍是「(空)」。"""
+    names = ('Title', 'Status', '階段', 'owner', '風險', '緊急性', 'Resource')
+    _, out, _, _, _ = run_write('--dry-run', '--field', '風險=一般',
+                                snapshots=(snapshot(field_names=names),))
+    assert '\n期限: unknown（Project ⛔ 無此欄，或該卡⛔ 無 item）\nResource[Resource]: (空)\n' in out
+
+
+def test_writing_an_absent_status_field_names_the_concept(run_write):
+    rc, _, err, writer, _ = run_write('--field', '狀態=待辦', '--expect-updated-at', ITEM_TS,
+                                      snapshots=(snapshot(field_names=NO_STATUS),))
+    assert rc == 1 and writer.calls == []
+    assert err.startswith('WriteTargetMissing: ') and '「狀態」' in err
+
+
+@pytest.mark.parametrize('field', ('狀態=待辦', '風險=一般'))
+def test_two_status_fields_still_stop_every_field_write(run_write, field):
+    rc, _, err, writer, _ = run_write('--field', field, '--expect-updated-at', ITEM_TS,
+                                      snapshots=(snapshot(field_names=NO_STATUS + ('Status', '狀態')),))
+    assert rc == 1 and writer.calls == [] and err.startswith('TargetError: 狀態欄不唯一')

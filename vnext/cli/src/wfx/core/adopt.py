@@ -275,6 +275,10 @@ def _norm_items(project_root: Path, repo_root: Path) -> list[Item]:
     return items or [Item('專案規範宣告', DONE, '未宣告（選用）；不表示整體採用失敗')]
 
 
+# `ADOPTION.md` 安裝段落用的變數寫法：形狀可辨，但新的 shell 沒設變數時會展開成 `/bin/wfx`。
+VENV_ENTRY = '$WFX_VENV/bin/wfx'
+
+
 def _entry_command(line: str, repo_root: Path, project_root: Path) -> tuple[str, str]:
     try:
         tokens = shlex.split(line)
@@ -282,7 +286,7 @@ def _entry_command(line: str, repo_root: Path, project_root: Path) -> tuple[str,
         return MALFORMED, '命令引號形狀錯誤'
     if not tokens or not tokens[0].endswith('/wfx'):
         return UNVERIFIED, '未辨識範本的 wfx 路徑形式；由內容角色核對'
-    if not tokens[0].startswith(('/', '$HOME/', '~/')):
+    if tokens[0] != VENV_ENTRY and not tokens[0].startswith(('/', '$HOME/', '~/')):
         return MALFORMED, '未明列 wfx 的絕對位置'
     required = ('--project-root', '--task', '--role', '--stage')
     if not any(token == 'brief' and index > 0
@@ -307,6 +311,8 @@ def _entry_command(line: str, repo_root: Path, project_root: Path) -> tuple[str,
         return MALFORMED, 'project-root 與本次採用位置不同'
     if args['--role'] != 'PM' and '--full' not in tokens:
         return MALFORMED, '內容角色命令缺少 --full'
+    if tokens[0] == VENV_ENTRY:
+        return UNVERIFIED, '命令片段符合，但 $WFX_VENV 變數須由執行環境先設定，本清單無法確認'
     return DONE, '明確命令片段符合；PM 有界接手、完整派工與換對話語意須人工核對'
 
 
@@ -355,7 +361,8 @@ def _adoption_documents(project_root: Path, facts: Facts) -> list[Item]:
         state = BLOCKED if probe and probe.blocked else UNVERIFIED
         detail = probe.blocked.line() if probe and probe.blocked else 'repository 根目錄未確認；不猜測 project-root 就是 repo 根'
         return [Item('專案規範與入口檢查', state, detail)]
-    root = facts.worktree_root
+    # 兩邊都換成實體路徑：任一邊經 symlink 進來時，相對路徑才算得出來。
+    root, project_root = facts.worktree_root.resolve(), project_root.resolve()
     norms = (_norm_items(project_root, root) if (project_root / '.wf').is_dir() else
              [Item('專案規範宣告', UNVERIFIED, '上游 .wf/ 目錄未滿足')])
     return norms + _entry_items(root, project_root)

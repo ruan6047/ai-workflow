@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from wfx.core.context import Provenance
 from wfx.core.rules import required_sections
-from wfx.gh.client import GhError
+from wfx.gh.client import GhError, NotFound
 from wfx.gh.localgit import LocalGitUnavailable, merge_tree
 from wfx.gh.localrev import LocalRevUnavailable, diff_stat, log_commits, rev_parse
 from wfx.gh.target import (PermissionFact, TargetError, permission_fact, remote_names_for,
@@ -21,7 +21,7 @@ from wfx.gh.target import (PermissionFact, TargetError, permission_fact, remote_
 
 SECTIONS = ('需求', '限制與非目標', '驗收', '風險與假設', '裁定紀錄')
 CONCEPTS = ('狀態', '階段', 'owner', '風險', '緊急性', '期限', 'Resource')
-STATUS_FIELD_ALIASES = ('狀態', 'Status')  # 內建欄位能否改名由平台決定；兩種都認、恰一個才合法
+STATUS_FIELD_ALIASES = ('狀態', 'Status')  # 內建欄位能否改名由平台決定；兩種都認、⛔ 不得並存
 
 
 @dataclass(frozen=True)
@@ -104,9 +104,14 @@ def _field_value(raw):
 
 
 def status_field_name(field_names):
-    """狀態欄的唯一落地欄名；⛔ 不得同時存在兩個（會變成第二個狀態居所）。"""
+    """狀態欄的唯一落地欄名；沒有這欄＝None，與其他概念缺欄同樣處理。
+
+    ⛔ 不得同時存在兩個（會變成第二個狀態居所）：那是 fail-loud，不是缺欄。
+    """
     found = [name for name in STATUS_FIELD_ALIASES if name in field_names]
-    if len(found) != 1:
+    if not found:
+        return None
+    if len(found) > 1:
         raise TargetError(f'狀態欄不唯一：Project 內符合 {list(STATUS_FIELD_ALIASES)} 的欄位＝{found}')
     return found[0]
 
@@ -207,14 +212,20 @@ def git_facts(root, *, base, remote_names, sha, runner=None):
     return GitFacts(base_ref, base_provenance, base_sha, head_ref, head_sha, log, stat, rc, tuple(unknown))
 
 
-def locate_item(items, slug, number):
-    """content 是本 repo 的該 Issue 者恰一個；⛔ 無＝事實缺席（回 None），多個＝fail-loud。
+def locate_item(items, project_id, slug, number):
+    """設定的 Project 裡、content 是本 repo 的該 Issue 者恰一個；⛔ 無＝事實缺席（回 None），多個＝fail-loud。
 
+    一張 Issue 可掛多個 Project，兩個 item 的 `updatedAt` 可以完全相同，寫入基準擋不住選錯，
+    所以先比 Project id。編號與 repository 是第二層（例如 Issue 轉移後指到別處）。
+    其他節點讀不到不影響已讀到的目標；目標本身讀不全＝照它的類別停下。
+    找不到目標而清單裡有空節點或讀不到的節點＝平台沒給全，GhError，⛔ 不當成沒有 item。
     `nameWithOwner` 走 `same_repository` 的 GitHub repository 身分比對，因此 `o/r#370` 與
     `O/R#370` 定位到同一個 item（否則七個概念會整排變空、write 會誤報⛔ 無目標）。
     缺該欄位＝無從否定，仍當相符；撞號多義照樣 fail-loud。
     """
     def is_this_task(item):
+        if item is None or (item.get('project') or {}).get('id') != project_id:
+            return False
         content = item.get('content') or {}
         repository = (content.get('repository') or {}).get('nameWithOwner')
         return content.get('number') == number and (repository is None
@@ -223,7 +234,17 @@ def locate_item(items, slug, number):
     matched = [item for item in items if is_this_task(item)]
     if len(matched) > 1:
         raise GhError(f'{slug}#{number} 對應多個 Project item：{[i["id"] for i in matched]}')
-    return matched[0] if matched else None
+    if matched:
+        if 'error' in matched[0]:
+            raise matched[0]['error']
+        return matched[0]
+    errors = [item['error'] for item in items if item is not None and 'error' in item]
+    if errors:      # 別的節點 NOT_FOUND 不代表目標不存在，⛔ 不沿用那個類別
+        cls = GhError if isinstance(errors[0], NotFound) else type(errors[0])
+        raise cls(f'{slug}#{number} 的 Project item 清單有讀不到的節點；無法確定沒有 item：{errors[0]}')
+    if None in items:
+        raise GhError(f'{slug}#{number} 的 Project item 清單含空節點；無法確定沒有 item')
+    return None
 
 
 def resolve_slug(context, task, *, env=None, runner=None):

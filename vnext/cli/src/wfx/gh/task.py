@@ -101,7 +101,8 @@ class GhTaskSource:
         if location is not None:
             project = client.project(location['owner'], location['number'])
             field_names = [f['name'] for f in client.project_field_names(project['id'])]
-            item = F.locate_item(client.project_items(project['id'], field_names), slug, task.number)
+            item = F.locate_item(client.issue_project_items(task.number, field_names),
+                                 project['id'], slug, task.number)
             if item is not None:
                 # 七概念以外的平台欄位在此被逐名查略過＝原樣忽略，⛔ 不是第八個核心概念
                 fields = {fact.concept: _rendered(fact)

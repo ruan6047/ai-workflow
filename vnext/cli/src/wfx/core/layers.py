@@ -323,14 +323,6 @@ def module_docs(rules_root: Path, names, stages, stage: str) -> list[tuple[str, 
     return [(name, rules.module_stage_docs(rules_root, name, stages).get(stage)) for name in names]
 
 
-def module_segments(docs) -> list[Segment]:
-    return [segment for _, doc in docs if doc for segment in _doc_segments(*doc)]
-
-
-def required_checklist(rules_root: Path, role: str, stage: str) -> list[Segment]:
-    return selected_checklist(framework_rules(rules_root, role, stage))
-
-
 def user_model_data(user_root: Path) -> list[Segment]:
     """模型使用說明原樣呈現；缺檔是合法的 unknown，⛔ 不是失敗。
 
@@ -338,19 +330,19 @@ def user_model_data(user_root: Path) -> list[Segment]:
     """
     out: list[Segment] = []
     for name in USER_MODEL_FILES:
-        path = user_root / name
         display = f"~/.wf/{name}"
-        if path.is_file():
-            out.append(Segment("user", display, "全文", _read_utf8(path, display).strip("\n")))
+        text = _user_text(user_root, name)
+        if text is not None:
+            out.append(Segment("user", display, "全文", text.strip("\n")))
         else:
             out.append(Segment("user", display, "缺", UNKNOWN_MODEL_DATA))
     return out
 
 
-def _tool_text(user_root: Path) -> str | None:
-    """只讀明列工具檔；缺席合法，壞檔不能冒充缺席。"""
-    path = user_root / USER_TOOL_FILE
-    display = f"~/.wf/{USER_TOOL_FILE}"
+def _user_text(user_root: Path, name: str) -> str | None:
+    """使用者層明列檔的唯一讀取點；缺席合法（None），壞檔不能冒充缺席。"""
+    path = user_root / name
+    display = f"~/.wf/{name}"
     try:
         try:
             path.lstat()
@@ -367,7 +359,7 @@ def _tool_text(user_root: Path) -> str | None:
 
 def user_data(user_root: Path) -> list[Segment]:
     out = user_model_data(user_root)
-    text = _tool_text(user_root)
+    text = _user_text(user_root, USER_TOOL_FILE)
     if text is not None:
         out.append(Segment("user", f"~/.wf/{USER_TOOL_FILE}", "全文", text.strip("\n")))
     return out
@@ -375,7 +367,7 @@ def user_data(user_root: Path) -> list[Segment]:
 
 def user_index(user_root: Path) -> Segment:
     models = user_model_index(user_root)
-    text = _tool_text(user_root)
+    text = _user_text(user_root, USER_TOOL_FILE)
     status = ("未提供（選用）" if text is None else
               f"在（{sum(bool(line.strip()) for line in text.splitlines())} 非空行，全文在 `--full` 附錄）")
     return Segment("user", "~/.wf/", "狀態", models.body + f"\n- ~/.wf/{USER_TOOL_FILE}：{status}")
@@ -512,16 +504,6 @@ def core_concept_values(data, *, single_line: bool = False) -> Segment:
                    "\n".join(_bounded(rows, None, single_line=single_line)))
 
 
-def rules_index(rules_root: Path) -> Segment:
-    """core 六份的路徑與節錨。
-
-    ⛔ 不印 rules-root 絕對路徑（那會讓逐字穩定隨機器而破；唯一例外是 `module_doc_index` 那一區塊）；
-    stages／roles 兩份的節錨逐項列在「必要清單」，此處⛔ 不重複。
-    """
-    lines = [_anchor_line(rel, text) for rel, text in rules.core_docs(rules_root)]
-    return Segment("framework", "rules/core/", "節索引", "\n".join(lines))
-
-
 NO_MODULE_DOC = "本角色／階段無預載契約，⛔ 不注入"
 
 
@@ -577,9 +559,8 @@ def user_model_index(user_root: Path) -> Segment:
     """模型使用說明的狀態與來源檔名；⛔ 不判時效、⛔ 不解析內容。"""
     lines = []
     for name in USER_MODEL_FILES:
-        path = user_root / name
-        if path.is_file():
-            text = _read_utf8(path, f"~/.wf/{name}")
+        text = _user_text(user_root, name)
+        if text is not None:
             filled = len([l for l in text.splitlines() if l.strip()])
             lines.append(f"- ~/.wf/{name}：在（{filled} 非空行，全文在 `--full` 附錄）")
         else:
