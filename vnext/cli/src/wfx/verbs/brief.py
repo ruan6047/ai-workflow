@@ -85,8 +85,8 @@ MODULE_DOC_OVERRIDE_NOTE = ('本次規則來源是 `--rules-root` 覆寫，這�
 # 留言、Issue body 五章節以外的標題、`.wf/*.md`、相連任務登記。規則樹決定的清單（必要清單、core 節錨、
 # 啟用模組）由框架版本決定長度、不在此列。總量上限（flow.md「交付資料量」）由測試在極端輸入下釘住；規則樹變大使其轉紅
 # 是設計壓力，由該次框架變更處理，⛔ 不在此預放寬。
-# `COMMENT_LIMIT` 同時是附錄任務層附全文的「最新 K 則」（`layers.carried_comments`；數字的規則居所＝
-# `rules/core/boundaries.md` §1）：首屏索引與附錄全文用同一個 K，兩邊才對得上。
+# `COMMENT_LIMIT` 同時是附錄任務層附全文的「最新 K 則」（`layers.carried_comments`；數字的居所就是這裡，
+# `vnext/cli/README.md` 照抄，`rules/core/boundaries.md` §1 只說「最新幾則」）：首屏索引與附錄全文用同一個 K，兩邊才對得上。
 COMMENT_LIMIT = 15        # 最新的 K 則
 EXTRA_SECTION_LIMIT = 5   # 最先的 K 個
 POLICY_LIMIT = 8          # 檔名序最先的 K 份
@@ -137,7 +137,7 @@ def build(context, role, stage, *, user_root, task_source, project_location=None
     values.check(rules_root, '角色', role)
     values.check(rules_root, '階段', stage)
     spec = linked_spec(rules_root)
-    # 選用文件模組（boundaries.md §5）：未啟用（缺鍵／null）時這兩個值都是空的，⛔ 不注入模組內容。
+    # 選用文件模組（vnext/cli/README.md）：未啟用（缺鍵／null）時這兩個值都是空的，⛔ 不注入模組內容。
     enabled = context.config.get('modules') or []
     modules = layers.module_docs(rules_root, enabled, values.domain(rules_root, '階段'), stage)
 

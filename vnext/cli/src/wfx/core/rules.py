@@ -16,7 +16,7 @@ from wfx.core.errors import LayerMissing, MalformedInput
 CORE_DIR = "core"
 STAGES_DIR = "stages"
 ROLES_DIR = "roles"
-# 選用文件模組：`modules/<名稱>/<階段>.md`，隨框架規則樹出貨（boundaries.md §5）。
+# 選用文件模組：`modules/<名稱>/<階段>.md`，隨框架規則樹出貨（vnext/cli/README.md「選用文件模組」）。
 MODULES_DIR = "modules"
 
 # distribution 名稱＝`vnext/cli/pyproject.toml` 的 `[project] name`；版本值的唯一居所也在那裡。

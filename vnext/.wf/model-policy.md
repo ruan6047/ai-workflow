@@ -1,7 +1,6 @@
 ---
 name: model-policy
 when: 為 ai-workflow 自己的卡派工、或要知道本專案對模型資料的額外約定時讀
-last_confirmed: 2026-09-23
 ---
 
 # ai-workflow 的專案層模型政策
