@@ -238,7 +238,7 @@ _RULE_HEADINGS = {'PM-coordination.md': ('立即契約', '1 · 責任位置', '2
                           '4 · 正式審核者的條件',
                           '5 · 審核家族的保留與送審確認'),
  'core/research.md': ('1 · 定位', '2 · 一次一問', '3 · 來源與分歧', '4 · 影響邊界', '5 · 網路使用與資料聲明'),
- 'core/values.md': ('⛔ 不存在的值域',),
+ 'core/values.md': (),
  'modules/architecture/執行.md': ('立即契約', '操作細則'),
  'modules/architecture/審核.md': ('立即契約', '操作細則'),
  'modules/architecture/規劃.md': ('立即契約', '操作細則'),
