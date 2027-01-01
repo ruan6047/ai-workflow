@@ -1,7 +1,6 @@
 ---
 name: repo-guards
 when: 為 ai-workflow 寫 commit、改 CI 或 ruleset、判斷一條守門保護什麼時讀
-last_confirmed: 2026-10-08
 ---
 
 # ai-workflow 的 repo 守門依據
