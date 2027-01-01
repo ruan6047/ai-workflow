@@ -1,6 +1,6 @@
 """核心上下文：專案層設定與不透明任務識別。
 
-`wfx.core` ⛔ 不得 import `wfx.gh`、⛔ 不得 import subprocess（wfx/rules/core/boundaries.md「CLI 邊界」；
+`wfx.core` ⛔ 不得 import `wfx.gh`、⛔ 不得 import subprocess（vnext/cli/README.md「CLI 邊界」；
 機械錨＝tests/test_wfx_boundaries.py）。`task_id` 對核心是不透明字串，格式的理解只住 `wfx.gh`。
 """
 from __future__ import annotations
@@ -104,7 +104,7 @@ def load_config(project_root) -> dict:
     `rules`＝null（或省略）：該鍵已無作用，只為讓既有的 `"rules": null` 照常通過；非 null＝`ConfigError`，
     規則來源的覆寫只有 `--rules-root` 一個入口。`remote`＝null 或 remote 名稱（⛔ 不是 URL）；
     `project`＝null 或 {"owner": 字串, "number": 正整數}；`modules`＝null 或非空的選用模組名稱清單
-    （boundaries.md §5；`[]`＝形狀錯，⛔ 不是停用）。這裡只驗名稱的形狀；名稱在不在框架規則樹，要讀規則樹的 `brief` 才判。
+    （vnext/cli/README.md「選用文件模組」；`[]`＝形狀錯，⛔ 不是停用）。這裡只驗名稱的形狀；名稱在不在框架規則樹，要讀規則樹的 `brief` 才判。
     """
     path = Path(project_root) / CONFIG_REL
     try:

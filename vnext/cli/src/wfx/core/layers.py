@@ -569,7 +569,7 @@ def issue_section_index(rules_root: Path, data, limit: int | None = None, *,
                         single_line: bool = False) -> Segment:
     """Issue body 五章節的存在性與定位。
 
-    `core/github.md` §1 明訂 CLI 只確認「標題在且其下非空」；本函式只做這件事，
+    `vnext/cli/README.md`「第 4 層的三條邊界」明訂 CLI 只確認「標題在且其下非空」；本函式只做這件事，
     ⛔ 不解析散文語意。非五章節的 `## ` 標題一律照列，⛔ 不判它合不合法。
     五章節的列一律印出；`limit` 只作用在其後「五章節以外／同名重複」的列。
     """
