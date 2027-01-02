@@ -25,7 +25,7 @@ test -x "$WFX_VENV/bin/wfx" && echo "OK: $WFX_VENV/bin/wfx" || echo "MISSING: $W
 - 需要 Python **≥ 3.14**（`requires-python`）。
 - 執行期⛔ 無 Python 相依（`pip show ai-workflow-vnext` 的 `Requires:` 為空）；
   `git` 與 `gh` 是**外部指令**，各自另行安裝。
-- 安裝後⛔ 不需要本框架的 checkout、也⛔ 不需要 `PYTHONPATH`：規則樹（28 份 markdown）
+- 安裝後⛔ 不需要本框架的 checkout、也⛔ 不需要 `PYTHONPATH`：規則樹
   隨 wheel 走，住在 `wfx/rules/`，⛔ 不複製進你的專案。
 - 無參數執行 `wfx` 會印用法並以 **rc 2** 結束（用法錯）。
 - `wfx: command not found` 先看上面的檢查：
@@ -385,6 +385,10 @@ WFX_VENV="$HOME/.venvs/wfx"                                  # 換成第 1 節�
 
 - 升級只動 `site-packages`。⛔ 無版本比較、⛔ 無相容矩陣、⛔ 無自動遷移、⛔ 無 legacy 讀取路徑：
   這個 CLI 對「上一版留下什麼」⛔ 不做任何假設，也⛔ 不改寫你的資料。
+- **新版不再出貨的模組**：升級前，拿新版規則樹 `modules/` 下的目錄名稱，比對各採用專案 `.wf/config.json` 的 `modules`。
+  進行中的分支與工作樹各自帶設定，也要看。設定還列著新版沒有的模組時，該專案每個階段的 `brief` 都會失敗：rc 1、stdout 空，stderr 印
+  `LayerMissing: 缺少必要層 framework：modules/<名稱>（已在 .wf/config.json 啟用，但規則樹找不到 …）`。
+  處理方式：從 `modules` 移除該名稱，其他鍵與模組不動；清單變空時刪鍵或設 `null`，不要留 `[]`。`facts --adopt` 查不出這一項（第 11 節）。
 - 要確認實際生效的版本，看第 2 節的 `package version`；升級或變更 `--rules-root` 後重跑 `facts --adopt`，逐項處理入口／宣告路徑失效，不自動遷移。摘要的「已完成」只代表形狀；入口、宣告目標與適用本體的語意另由人工重核，承接者如下：
   - **升級方**（升級多個採用專案共用的 venv 的那張卡）：升級前找出入口命令指向同一 venv 的本機採用專案（看其 `AGENTS.md`／`CLAUDE.md`），比對新舊套件本檔第 4 節「AI 任務入口」到「專案 PM 入口」（先保存舊檔，或用新舊 tag 比對）。有差異時，把框架版本、差異與「重跑 `facts --adopt` 並人工核對入口語意」當新案交各採用專案的專案 PM（依該專案 `.wf/` 的具名安排；沒有具名者交需求方）。另用同一方式比對新舊 `wfx/rules/`，只拿這次改到的主題對照各採用專案的 `.wf/*.md`，不重查其他條文；發現條文重寫框架流程或與新規則牴觸，才把條文位置與對應的框架改動照上述方式交該專案。寫出適用對象或理由的加嚴規定屬專案特有（第 4 節），不算重複。結案卡只寫有問題的專案與交給誰，都沒有就一句帶過，不另發留言、不新增欄位。
   - **採用方**：專案 PM 照 `wfx/rules/PM-project.md` §1 查重、開卡並指派；任務 PM 重跑 `facts --adopt`，不把摘要的「已完成」當成語意已核，逐行對照第 4 節範本。收到的是 `.wf/` 條文時只核對該條，刪、改或保留由本專案決定。
@@ -480,8 +484,8 @@ WHL=/tmp/wfx-dist/ai_workflow_vnext-<版本>-py3-none-any.whl   # <版本>＝pyp
 - **E2 乾淨 venv 安裝**。`$PY -m venv /tmp/wfx-venv` →
   `/tmp/wfx-venv/bin/python -m pip install --no-index --no-cache-dir "$WHL"`。
   無參數跑 `wfx` 應印用法並 **rc 2**（console script 會把 `main()` 的回傳值當 exit code）。
-- **E3 輪子內容**。`unzip -Z1 "$WHL"`：`wfx/rules/**` 的 `.md` 應為 **28 份**（含 `modules/codegraph/` 的規劃、執行、審核及 `modules/architecture/` 的需求、規劃、執行、審核），
-  `wfx/codegraph.py`、`wfx/docs/ADOPTION.md`、`wfx/docs/CODEGRAPH.md` 與 `wfx/docs/ARCHITECTURE.md` 在，且⛔ 無 `.wf/`、⛔ 無任務／模型資料、⛔ 無憑證。
+- **E3 輪子內容**。`unzip -Z1 "$WHL"`：`wfx/rules/**` 的 `.md` 應為 **25 份**，
+  `wfx/docs/ADOPTION.md` 與 `wfx/docs/ARCHITECTURE.md` 在，且⛔ 無 `.wf/`、⛔ 無任務／模型資料、⛔ 無憑證。
   `pip show -f ai-workflow-vnext` 的 `Requires:` 須為**空**。
 - **E4 空目錄清單＋零寫入**。`find "$PROJ" | sort` 前後比對，中間跑兩次
   `wfx --project-root "$PROJ" facts --adopt`：rc 0、兩次輸出 `diff` 逐字相同、`find` 無差異。
@@ -530,11 +534,8 @@ WHL=/tmp/wfx-dist/ai_workflow_vnext-<版本>-py3-none-any.whl   # <版本>＝pyp
 
 - **本版只支援文件模組**：模組內容隨框架套件出貨，住規則樹 `modules/<名稱>/<階段>.md`。
   你的專案**⛔ 不複製、⛔ 不自寫**模組內容；專案自己的補充照舊寫在 `.wf/*.md`。
-  目前套件出貨 `tdd`（`執行`、`審核`）、`codegraph`（`規劃`、`執行`、`審核`）與 `architecture`（`需求`、`規劃`、`執行`、`審核`），皆屬選用指引；可用名稱以你安裝的版本規則樹 `modules/` 下的目錄為準。
-  架構參考的文件效力、按需引用、生命週期及採用／停用集中見 [ARCHITECTURE.md](ARCHITECTURE.md)；在既有 `modules` 清單加入 `architecture`，不依賴 CodeGraph，也不另建專案架構或索引。
-  `codegraph` 另隨套件附專用伴隨入口 `python -m wfx.codegraph`，由內容角色顯式呼叫固定 query/explore/impact/node/callers/status；
-  `brief` 不啟動它、不改載入器或新增 wfx 動詞。每台主機一次的固定版本／launcher、每專案啟停／路徑／排除、
-  原生索引生命週期與未驗限制，集中見 [CODEGRAPH.md](CODEGRAPH.md)。opt-in 授權規劃、執行在自身工作樹跑 `init`／`sync`，不授予安裝、設定或背景操作權。
+  目前套件出貨 `tdd`（`執行`、`審核`）與 `architecture`（`需求`、`規劃`、`執行`、`審核`），皆屬選用指引；可用名稱以你安裝的版本規則樹 `modules/` 下的目錄為準。
+  架構參考的文件效力、按需引用、生命週期及採用／停用集中見 [ARCHITECTURE.md](ARCHITECTURE.md)；在既有 `modules` 清單加入 `architecture`，不另建專案架構。
 - **啟用前**：需要外部工具或索引的模組，先確認實際工作位置可用，或已有承接任務，再加入 `modules`。載入後沒有人能成功使用就沒有意義。
 - **啟用**：在 `.wf/config.json` 加一個 `modules` 鍵，其他既有的鍵都不動（舊專案可能還有 `"rules": null`，
   照常通過；第 4 節的新骨架沒有這個鍵。`rules` 填成非 null 會 rc 1

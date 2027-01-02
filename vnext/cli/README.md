@@ -16,7 +16,7 @@ CLI 只載入與呈現資訊、只交客觀事實，**內容判斷由人或負�
 `importlib.metadata.version("ai-workflow-vnext")`；未安裝時就是 `unknown`，
 ⛔ 無 `__version__`、⛔ 無 VERSION 檔、⛔ 不進 `.wf/config.json`。
 
-**規則樹住在套件內**（`wfx/rules/`，28 份 markdown 隨 wheel 出貨）。安裝後⛔ 不需 checkout、
+**規則樹住在套件內**（`wfx/rules/`，隨 wheel 出貨）。安裝後⛔ 不需 checkout、
 ⛔ 不需 `PYTHONPATH`，也⛔ 不把規則複製進採用者的專案。
 
 ## 跑它
@@ -203,8 +203,7 @@ CLI 不負責：
   `--rules-root` 同一條；旁邊沒有就列「找不到」、rc=0、⛔ 不退回套件來源）；帶了只列文件識別與取得方式，⛔ 不解析本機路徑。
   文件內容⛔ 不注入，`brief` 只做 `is_file()`。預設輸出與沒有引用時（未啟用、只啟用 `tdd`、結案）都⛔ 無此段。
 
-⛔ 無第五種 kind、⛔ 無新動詞或旗標、⛔ 不由採用者設定角色路由、⛔ 無模組衝突處理。套件出貨 `tdd`（#393，`執行`、`審核`）、`codegraph`（`規劃`、`執行`、`審核`）及 `architecture`（`需求`、`規劃`、`執行`、`審核`；指南 `wfx/docs/ARCHITECTURE.md`），皆屬選用文件指引。
-`codegraph` 另附顯式呼叫的專用入口 `python -m wfx.codegraph` 與集中指南 `wfx/docs/CODEGRAPH.md`；模組載入器不啟動它，三個 wfx 動詞不變。
+⛔ 無第五種 kind、⛔ 無新動詞或旗標、⛔ 不由採用者設定角色路由、⛔ 無模組衝突處理。套件出貨 `tdd`（#393，`執行`、`審核`）及 `architecture`（`需求`、`規劃`、`執行`、`審核`；指南 `wfx/docs/ARCHITECTURE.md`），皆屬選用文件指引。
 
 ### 相連任務（#414）
 
@@ -363,6 +362,6 @@ python -m pytest vnext/cli/tests -q     # Python 3.14
 
 `test_wfx_boundaries.py` 是**單一** C6 結構錨：`wfx` 全樹⛔ 無實際網路客戶端與模型 provider SDK
 （純 `urllib.parse` 是網址編碼工具，逐名放行；`urllib.request`／`http`／`socket`／`requests`／
-`httpx` 仍全樹禁止），`wfx/core/**` ⛔ 無 `wfx.gh` 與 `subprocess`，`subprocess` 只住 `wfx/gh/` 與固定的 `wfx/codegraph.py`。
+`httpx` 仍全樹禁止），`wfx/core/**` ⛔ 無 `wfx.gh` 與 `subprocess`，`subprocess` 只住 `wfx/gh/`。
 ⛔ 不做禁用字串掃描、⛔ 不設行數門檻。這裡的「行數門檻」指程式碼與文件**規模**（A3）；
 `test_brief_bounded.py` 釘的 brief 預設輸出上限是 CLI 輸出的行為契約，靠呈現方式達成，⛔ 不是 rc≠0 gate，兩者不衝突。
