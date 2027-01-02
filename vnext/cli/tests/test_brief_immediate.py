@@ -32,15 +32,15 @@ def test_pm_same_stage_gets_handoff_not_executor_method(run_cli):
 def test_modules_follow_reader_and_keep_trigger_entry(run_cli, project_root):
     config = project_root / ".wf/config.json"
     data = json.loads(config.read_text())
-    data["modules"] = ["architecture", "codegraph", "tdd"]
+    data["modules"] = ["architecture", "tdd"]
     config.write_text(json.dumps(data))
     rc, executor, _ = run_cli()
     assert rc == 0
-    assert "modules/codegraph/執行.md#立即契約]" in executor
+    assert "modules/architecture/執行.md#立即契約]" in executor
     assert "modules/tdd/執行.md#3 · 先失敗、後通過]" not in executor
     rc, pm, _ = run_cli(role="PM")
     assert rc == 0
-    assert "modules/codegraph/執行.md#" not in section(pm, "適用規則")
+    assert "modules/architecture/執行.md#" not in section(pm, "適用規則")
 
 
 def test_changed_override_keeps_its_own_full_document(run_cli, rules_root):
@@ -75,7 +75,7 @@ def test_role_contract_and_actual_stage_responsibility(run_cli, role, stage, exp
 def test_research_execution_loads_stage_contract_without_code_modules(run_cli, project_root):
     config = project_root / '.wf/config.json'
     data = json.loads(config.read_text())
-    data['modules'] = ['architecture', 'codegraph', 'tdd']
+    data['modules'] = ['architecture', 'tdd']
     config.write_text(json.dumps(data))
     rc, out, err = run_cli(role='研究者', stage='執行')
     assert (rc, err) == (0, '')
@@ -117,7 +117,7 @@ def test_selected_contract_links_resolve_to_the_same_tree():
         ('core/boundaries.md', '立即契約'), ('core/independence.md', '立即契約'),
         ('roles/執行者.md', '立即契約'), ('stages/執行.md', '立即契約')]
     for rel in ('roles/PM.md', 'roles/研究者.md', 'roles/規劃者.md', 'roles/審核者.md',
-                'roles/需求方.md', 'modules/codegraph/執行.md', 'PM-coordination.md', 'PM-project.md'):
+                'roles/需求方.md', 'modules/architecture/執行.md', 'PM-coordination.md', 'PM-project.md'):
         chosen += [s for s in layers._doc_segments(rel, rules.read_doc(root, rel))
                    if s.section == '立即契約']
     for segment in chosen:

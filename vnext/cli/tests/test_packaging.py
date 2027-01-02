@@ -36,10 +36,10 @@ def test_default_rules_root_is_inside_the_package_not_the_repo_layout():
 
 
 def test_every_rule_document_travels_with_the_package():
-    """四個目錄與 28 份 markdown 全在套件內；`.gitkeep` ⛔ 不是規則、不列入。"""
+    """四個目錄與 25 份 markdown 全在套件內；`.gitkeep` ⛔ 不是規則、不列入。"""
     root = rules.default_rules_root()
     assert sorted(p.name for p in root.iterdir() if p.is_dir()) == ['core', 'modules', 'roles', 'stages']
-    assert len(sorted(root.rglob('*.md'))) == 28
+    assert len(sorted(root.rglob('*.md'))) == 25
     assert len(rules.core_docs(root)) == 6
 
 
@@ -76,7 +76,7 @@ def test_version_lives_only_in_pyproject():
     assert declaration()['project']['version']
     for path in sorted((CLI_ROOT / 'src/wfx').rglob('*.py')):
         text = path.read_text(encoding='utf-8')
-        # 只禁止框架的第二個版本來源；外部工具的 SUPPORTED_CODEGRAPH_VERSION 不是框架版號。
+        # 只禁止框架的第二個版本來源。
         assigned = {node.id for statement in ast.walk(ast.parse(text))
                     if isinstance(statement, (ast.Assign, ast.AnnAssign))
                     for target in (statement.targets if isinstance(statement, ast.Assign)

@@ -85,17 +85,11 @@ when: 判斷誰決定、規則放哪一層、要不要停下來時讀
 
 CLI 只載入規則、讀寫流程狀態、檢查格式與客觀事實；內容判斷由人或負責該內容的 AI 做，CLI 不呼叫也不調度 AI。開發契約見框架 repo 的 `vnext/cli/README.md`「CLI 邊界」。
 
-三個 wfx 動詞不變。套件另隨附顯式呼叫的 `python -m wfx.codegraph` 專用伴隨入口，
-只定位固定版 CodeGraph、檢查 opt-in／顯式路徑／自身圖、控制環境並傳遞固定 query/explore/impact/node/callers/status 的 argv 與原生輸出。
-它是 `wfx.gh` 之外唯一允許啟動外部 CLI 的固定檔案 `wfx/codegraph.py`；核心與其他位置仍⛔ 不啟動子行程。
-此入口⛔ 不安裝／管理索引、不調度 AI、不寫任務流程，不是任意命令代跑、純讀保證、沙箱或權限判斷器。
+只有 `wfx/gh/` 可以啟動外部程式；核心與其他位置不得啟動子行程。
 
 ## 5 · 模組四禁
 
 模組只能補充文件，不得新增或改變階段、狀態與七個核心概念；要改流程形狀就另立需求。啟用與停用見 `wfx/docs/ADOPTION.md` §11。
-
-`codegraph` 是此文件契約的具體模組，另有上述專用 companion helper 與 `wfx/docs/CODEGRAPH.md` 集中指南；
-這是明示的局部能力增量，⛔ 不是模組載入器的命令擴充點。文件載入與 helper 呼叫分開，⛔ 不擴為通用 runtime。
 
 ## 6 · 偏移、根因與停止
 
